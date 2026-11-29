@@ -219,7 +219,7 @@
     {
       "package": "@pi-archimedes/image-paste",
       "versions": {
-        "current": "2.15.0"
+        "current": "2.16.0"
       },
       "file": "src/preview.ts",
       "originalSha256": "9a8e227847c3c215810c19ff7324a6889723fd1870653151aa9e3bf704234978",
