@@ -4,29 +4,29 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.6.0",
-    "@earendil-works/pi-ai": "1.6.0",
-    "@earendil-works/pi-coding-agent": "1.6.0",
-    "@earendil-works/pi-tui": "1.6.0",
-    "@gotgenes/pi-anthropic-auth": "3.6.0",
-    "@juicesharp/rpiv-ask-user-question": "2.15.0",
-    "@juicesharp/rpiv-todo": "2.15.0",
+    "@earendil-works/pi-agent-core": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-tui": "1.7.0",
+    "@gotgenes/pi-anthropic-auth": "3.7.0",
+    "@juicesharp/rpiv-ask-user-question": "2.16.0",
+    "@juicesharp/rpiv-todo": "2.16.0",
     "@tintinweb/pi-subagents": "0.26.3",
-    "pi-advisor-flow": "0.17.0",
+    "pi-advisor-flow": "0.18.0",
     "pi-open-tui": "0.4.7",
     "pi-web-access": "0.48.0",
-    "pi-background-tasks": "file:../../vendor/pi-background-tasks-2.6.10-pi160.tgz",
-    "@pi-archimedes/image-paste": "2.15.0"
+    "pi-background-tasks": "file:../../vendor/pi-background-tasks-2.6.10-pi170.tgz",
+    "@pi-archimedes/image-paste": "2.16.0"
   },
   "piPlatform": {
     "localPackages": {
       "pi-background-tasks": {
         "version": "2.6.10",
-        "source": "../../vendor/pi-background-tasks-2.6.10-pi160.tgz",
-        "sha256": "f76d1ac7ebe97af0b84db0267fa5c0708e5454451c0fb40785b5168f4ff325ef",
+        "source": "../../vendor/pi-background-tasks-2.6.10-pi170.tgz",
+        "sha256": "8643318f76c5880cbf0ae913f488f54ea419a7e196c2d7dde098ea528700c3df",
         "upstreamIntegrity": "sha512-ank/oCRst44FVCr4zwDvedzAxpf+Ttmm4XwB9SfKFJtvFWWX9T2YC+g2pWCdQnbGy/4X+BgoSr6YFCW+fWuhSw==",
         "upstreamTarball": "https://registry.npmjs.org/pi-background-tasks/-/pi-background-tasks-2.6.10.tgz",
-        "reason": "Peer metadata adds exactly Pi 1.6.0; runtime changes are tracked separately in assets/patches.json."
+        "reason": "Peer metadata adds exactly Pi 1.7.0; runtime changes are tracked separately in assets/patches.json."
       }
     }
   }

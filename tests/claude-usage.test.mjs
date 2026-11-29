@@ -278,3 +278,27 @@ test("claude-usage: lần đọc endpoint đầu tiên lỗi thì header không 
   assert.match(statuses.at(-1), /fable 92%/u);
   handlers.session_shutdown({}, ctx);
 });
+
+test("claude-usage: response lỗi không mang header quota thì footer giữ nguyên; 429 mang header thì cập nhật", (t) => {
+  // Từ Pi 1.6.1, after_provider_response được phát cho cả response 4xx/5xx và từng lần thử lại của Anthropic.
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now });
+  const handlers = {};
+  claudeUsage({ on: (name, handler) => { handlers[name] = handler; }, registerCommand: () => {} });
+  const statuses = [];
+  const ctx = { hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-5" }, ui: { setStatus: (key, value) => statuses.push(value) } };
+  handlers.after_provider_response({ status: 200, headers: unifiedHeaders(now) }, ctx);
+  assert.equal(statuses.at(-1), "claude 77% ↻ 2h10m 59% ↻ 4d3h");
+  const published = statuses.length;
+  handlers.after_provider_response({ status: 529, headers: { "content-type": "application/json", "retry-after": "5" } }, ctx);
+  handlers.after_provider_response({ status: 500, headers: {} }, ctx);
+  handlers.after_provider_response({ status: 502, headers: undefined }, ctx);
+  assert.equal(statuses.length, published, "Response lỗi không có header quota không ghi lại footer");
+  // Hết hạn mức phiên 5 giờ: header chỉ mang cửa sổ 5h, cửa sổ tuần giữ số của response trước.
+  handlers.after_provider_response({ status: 429, headers: {
+    "anthropic-ratelimit-unified-status": "rejected",
+    "anthropic-ratelimit-unified-5h-utilization": "1",
+    "anthropic-ratelimit-unified-5h-reset": String(Math.floor(now / 1000) + 3600),
+  } }, ctx);
+  assert.equal(statuses.at(-1), "claude 0% ↻ 1h 59% ↻ 4d3h limit");
+  handlers.session_shutdown({}, ctx);
+});
