@@ -4,7 +4,7 @@ Mọi thứ cài vào runtime đều ghim: phiên bản trong `manifests/current
 
 ## 1. Manifest
 
-Sửa phiên bản trong `manifests/current/package.json` (`dependencies` và, với package vendor, `piPlatform.localPackages.<tên>`: `version`, `source`, `upstreamTarball`, `upstreamIntegrity` lấy từ `npm view <tên>@<phiên bản> dist.integrity`). Tên tarball vendor mang phiên bản Pi mà nó mở peer range, vd `pi-background-tasks-2.6.10-pi170.tgz`; đổi Pi thì đổi hậu tố và đường dẫn `file:` trong `dependencies`.
+Sửa phiên bản trong `manifests/current/package.json` (`dependencies` và, với package vendor, `piPlatform.localPackages.<tên>`: `version`, `source`, `upstreamTarball`, `upstreamIntegrity` lấy từ `npm view <tên>@<phiên bản> dist.integrity`). Tên tarball vendor mang phiên bản Pi mà nó mở peer range, vd `pi-background-tasks-2.6.10-pi1100.tgz`; đổi Pi thì đổi hậu tố và đường dẫn `file:` trong `dependencies`.
 
 ## 2. Tarball vendor
 
@@ -28,7 +28,14 @@ cp "$tmp/manifests/current/package-lock.json" manifests/current/
 
 Đọc diff của lockfile: chỉ các package định nâng và dependency của chúng được đổi.
 
-`overrides` trong manifest ép dependency gián tiếp lên bản đã vá khi package cha còn ghim bản có lỗ hổng. Runtime hiện không cần override: Pi 1.7.0 tự ghim `undici` 8.12.4 và `minimatch` 11.0.3, và lockfile giữ `zod` 4.6.7. Sau khi nâng, chạy `npm audit --package-lock-only --prefix manifests/current`; upstream đã kéo một dependency lên tới hoặc quá bản ghim thì bỏ override đó.
+Hai mục `overrides` trong manifest giữ các dependency gián tiếp ở bản đã vá.
+
+- Pi 1.10.0 ghim `minimatch` 11.0.9. Bộ cài dùng 11.0.13.
+- `pi-web-access` 0.48.0 yêu cầu `linkedom` ^0.16.0. Bộ cài dùng 0.18.15 để cả extension và `defuddle` dùng chung `css-select` 7.0.0 và `css-what` 8.1.0. Smoke test `native-search-wire` kiểm tra `fetch_content` trích nội dung HTML.
+
+Sau khi nâng, bỏ từng override khi upstream đã cho phép dùng bản vá. Kiểm tra bằng `npm audit --package-lock-only --prefix manifests/current` và chạy lại smoke.
+
+TypeScript 7.0.2 chỉ dùng trong smoke test. Khi nâng, tạo lockfile riêng ở bản sao tạm của `manifests/typecheck` chưa có `node_modules` để giữ các gói trình biên dịch cho mọi nền tảng.
 
 ## 4. Bản vá
 
@@ -44,6 +51,6 @@ node scripts/rehash-patches.mjs --write  # ghi phiên bản và checksum mới v
 - `npm run check`, `npm test` (gồm `patched-typecheck`: bản vá không thêm lỗi kiểu), `npm run smoke` (cài thật với provider giả).
 - Rà breaking change trong CHANGELOG của Pi và từng package: API extension, tên tool, sự kiện, cấu hình mặc định.
 - Rà thay đổi dạng request tới Anthropic (`pi-ai/dist/api/anthropic-messages.js`): pi-anthropic-auth shape request qua `onPayload`, nên phần Pi sửa sau bước đó (vd message threads bỏ `system` ở lượt sau) không còn shaping; từ 3.6.0 pi-anthropic-auth gắn lại billing header cho lượt đó ở tầng transport. `tests/claude-effort-wire.test.mjs` kiểm ba lượt liên tiếp; thay đổi như vậy cần một phiên thật vài lượt (xem header `anthropic-ratelimit-unified-*`) trước khi để mặc định.
-- Changelog của package: Pi hiện mọi mục có số lớn hơn phiên bản đã xem rồi ghi lại phiên bản đang cài, nên một mục đánh số cao hơn phiên bản đang cài sẽ hiện ở mọi phiên mới. `tests/extension-changelog.test.mjs` (chạy trong smoke) bắt trường hợp này; sửa bằng một bản vá bỏ mục đó, như với pi-advisor-flow.
+- Changelog của package: Pi hiện mọi mục có số lớn hơn phiên bản đã xem rồi ghi lại phiên bản đang cài, nên một mục đánh số cao hơn phiên bản đang cài sẽ hiện ở mọi phiên mới. `tests/extension-changelog.test.mjs` (chạy trong smoke) bắt trường hợp này. Kiểm tra xem upstream đã bỏ mục sai chưa trước khi thêm bản vá.
 - Cập nhật bảng phiên bản và đoạn về vendor trong README; `THIRD_PARTY_NOTICES.md` khi thêm/bỏ package hoặc vendor; `AGENTS.md` của repo và `docs/` khi hành vi đổi.
 - Đẩy nhánh và chờ CI xanh trên Ubuntu và macOS.
