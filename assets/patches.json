@@ -4,11 +4,11 @@
     {
       "package": "pi-open-tui",
       "versions": {
-        "current": "0.4.7"
+        "current": "0.4.10"
       },
       "file": "extensions/open-tui/footer.ts",
-      "originalSha256": "8e455eae50b6ebabd881b3a8df9d0f6c696945cc693f7733cc342947b01b8a31",
-      "patchedSha256": "d31793dc2409210ff3b73cc429af35bde322df50cc9edfa1c24edf47c72cc6d7",
+      "originalSha256": "5d7e6b3ddbf1bc4eeafbb02edb31077060141a8895029882f54377ed4acda4a0",
+      "patchedSha256": "d5ee48d0c5de410f8e41cd3932f60a310314e44e8b4eb0e5b408b8582d4c489a",
       "edits": [
         {
           "before": "cost: segments.cost ? theme.fg(\"warning\", `${glyphs.cost} $${totals.cost.toFixed(3)}`) : \"\",",
