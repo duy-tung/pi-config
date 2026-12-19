@@ -62,7 +62,7 @@ Mọi model dùng context của catalog Pi (Opus 5.5 1M). Theme Rosé Pine Moon.
 
 ## Phiên dài và skill cài riêng
 
-Phiên chính tự làm việc nhỏ. Chỉ giao qua `Agent` khi cần tách ngữ cảnh, thực hiện song song hoặc kiểm độc lập. Với shell job dài, đặt `timeoutSeconds` trong ngân sách còn lại. Khi dừng, đối chiếu các ID trong `/agents` và `/jobs`. Một thông báo muộn có thể đánh thức phiên chính nhưng không cấp thêm ngân sách.
+Phiên chính tự làm việc nhỏ. Khi đã biết chỗ sửa và phép kiểm, có thể [giao thẳng worker](docs/subagents.md#giao-việc) mà không cần một lượt khảo sát. Chỉ giao qua `Agent` khi cần tách ngữ cảnh, thực hiện song song hoặc kiểm độc lập. Với shell job dài, đặt `timeoutSeconds` trong ngân sách còn lại. Khi dừng, đối chiếu các ID trong `/agents` và `/jobs`. Một thông báo muộn có thể đánh thức phiên chính nhưng không cấp thêm ngân sách.
 
 Quy trình và hồ sơ tiến độ thuộc skill của người dùng. Bộ cài hoạt động độc lập với các skill này. Khi nâng cấp, đối chiếu `AGENTS.md` đã tuỳ chỉnh với [bản mặc định](assets/AGENTS.md). Nếu từng dùng file hướng dẫn phân việc riêng, chuyển những tuỳ chỉnh còn cần vào prompt của vai tương ứng và bỏ tham chiếu cũ trong `APPEND_SYSTEM.md`. Installer giữ nguyên các file cá nhân.
 
@@ -88,7 +88,7 @@ Bảng trên là cấu hình mặc định. Đổi model và thinking bằng gia
 @reviewer Review diff, nêu lỗi có bằng chứng.
 ```
 
-Agent có context riêng. Mỗi lần chạy hoặc resume, researcher có 20 lượt, worker 50, reviewer 25, cộng 2 lượt kết thúc. Tối đa 3 agent nền và 2 foreground khi giao việc mới. Mỗi worktree chỉ nên có một người ghi. Gõ `@role nội dung` để giao thẳng việc nền. Xem [quyền và vòng đời](docs/subagents.md). Dùng `pi-doctor` để xem permission mode mặc định của người dùng.
+Agent có context riêng. Mỗi lần chạy hoặc resume, researcher có 20 lượt, worker 50, reviewer 25, cộng 2 lượt kết thúc. Tối đa 3 agent nền và 2 foreground khi giao việc mới. Parent chọn rõ `run_in_background` cho worker, làm phần độc lập trong lúc chờ và kiểm bản ghép sau khi worker dừng ghi. Mỗi worktree chỉ nên có một người ghi. Gõ `@role nội dung` để giao thẳng việc nền. Xem [quyền và vòng đời](docs/subagents.md). Dùng `pi-doctor` để xem permission mode mặc định của người dùng.
 
 ## Công cụ và mặc định
 

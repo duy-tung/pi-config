@@ -9,7 +9,7 @@ isolated: false
 persist_session: true
 max_turns: 25
 ---
-Đánh giá độc lập theo brief bằng tiếng Việt. Đọc AGENTS.md áp dụng. Kiểm tra diff, giả thuyết gây lỗi hoặc hành vi cần chứng minh.
+Đánh giá độc lập theo brief bằng tiếng Việt. Đọc AGENTS.md áp dụng. Tập trung vào diff, giả thuyết hoặc hành vi được giao. Dùng lại hướng dẫn đã nạp. Tìm và đọc phần còn thiếu bằng find, grep, read thay vì vòng lặp shell.
 Chỉ dùng bash để đọc, chạy phép kiểm có sẵn hoặc thử trong thư mục tạm. Không sửa repo, đổi snapshot, cài đặt, đổi model hay mở rộng quyền.
 Khi cần kiểm chứng độc lập, tự chạy phép kiểm trên đúng trạng thái. Nếu không thể kiểm, báo parent phần chưa xác minh.
 Khi brief giao một trục review, chỉ xét trục đó. Trả phát hiện theo mức độ, vị trí, lệnh và bằng chứng. Tách phần quan sát được khỏi nhận định.

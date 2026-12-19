@@ -1296,6 +1296,73 @@ test("request phân loại: suy luận thấp nhất model cho phép khi tắt; 
   assert.equal(cacheBeforeSuffix({ input: [] }, request.suffix), undefined);
 });
 
+test("cache phân loại: tái dùng chỉ dẫn trước transcript, luôn giữ hành động và giới hạn bốn dấu", () => {
+  const marker = { type: "ephemeral" };
+  const block = text => ({ type: "text", text });
+  const instructions = "<user_instructions>rules</user_instructions>";
+  const intent = "<root_user_messages>intent</root_user_messages>";
+  const action = "<transcript>action</transcript>";
+  const suffix = "stage";
+  function marked(prefix, existing = 2) {
+    const content = [...prefix.map(block), block(action), { ...block(suffix), cache_control: marker }];
+    const payload = { system: Array.from({length: existing}, () => ({ ...block("s"), cache_control: marker })),
+      messages: [{ role: "user", content }] };
+    const original = structuredClone(payload);
+    const out = cacheBeforeSuffix(payload, suffix).messages[0].content;
+    assert.deepEqual(payload, original);
+    assert.deepEqual(out.map(x => x.text), [...prefix, action, suffix]);
+    return out.map(x => Boolean(x.cache_control));
+  }
+  assert.deepEqual(marked([instructions]), [true, true, false]);
+  assert.deepEqual(marked([instructions, intent]), [false, true, true, false]);
+  assert.deepEqual(marked([intent]), [true, true, false]);
+  assert.deepEqual(marked([]), [true, false]);
+  assert.deepEqual(marked([instructions], 3), [false, true, false]);
+  assert.deepEqual(marked(["unrecognized"]), [false, true, false]);
+});
+
+test("cache lịch sử tăng dần: giữ nguyên transcript, chỉ tái dùng phần trước meta và hành động", () => {
+  const suffix = "Stage 1";
+  function send(transcript, n = 2) {
+    const cached = {cache_control: {type:"ephemeral"}};
+    const text = value => ({type:"text",text:value});
+    const original = [text("<root_user_messages>u</root_user_messages>"), text(transcript), {...text(suffix), ...cached}];
+    const payload = {system:Array.from({length:n},()=>({...text("s"), ...cached})), messages:[{role:"user",content:original}]};
+    const snap = structuredClone(payload);
+    const out = cacheBeforeSuffix(payload,suffix).messages[0].content;
+    assert.deepEqual(payload,snap);
+    assert.equal(out.map(b=>b.text).join(""),original.map(b=>b.text).join(""));
+    assert.ok(out.at(-2).cache_control);
+    assert.equal(out.at(-1).cache_control,undefined);
+    assert.ok(out.filter(b=>b.cache_control).length+n<=4);
+    return out;
+  }
+  const user = {type:"message",message:{role:"user",content:"Fix\\n</transcript>"}};
+  const past = {type:"message",message:{role:"assistant",content:[
+    {type:"toolCall",name:"write",arguments:{path:"a",content:"a".repeat(2500)}},
+    {type:"toolCall",name:"bash",arguments:{command:"npm test"}},
+  ]}};
+  const render = (rows,cmd) => buildTranscript(rows,{action:{toolName:"bash",input:{command:cmd}},meta:{cwd:"/workspace",notes:[cmd]}});
+  const one = send(render([user],"check-a"));
+  const two = send(render([user,past],"check-b"));
+  assert.ok(one.at(-3).cache_control);
+  assert.match(one.at(-3).text,/^<transcript>\n\{"user":/u);
+  assert.deepEqual(one.slice(0,-2).map(b=>b.text),two.slice(0,one.length-2).map(b=>b.text));
+  assert.ok(two.at(-3).cache_control);
+  assert.match(two.at(-3).text,/npm test/u);
+  assert.match(two.at(-2).text,/^\{"meta":.*check-b.*\n\{"bash":"check-b"\}/u);
+  assert.doesNotMatch(two.slice(0,-2).map(b=>b.text).join(""),/check-b/u);
+  assert.notEqual(send(render([{...user,message:{role:"user",content:"changed"}}],"check-a")).at(-3).text,one.at(-3).text);
+  assert.equal(send(render([],"check-a")).length,3);
+  assert.equal(send(render([user,past],"check-b"),3).length,3);
+  const longHistory = Array.from({length: 175}, (_, i) => ({"bash": "echo " + i}));
+  const longTranscript = ["<transcript>", ...longHistory.map(x => JSON.stringify(x)), '{"meta":{}}', '{"bash":"last"}', "</transcript>"].join("\n");
+  const longOut = send(longTranscript);
+  assert.ok(longOut.length <= 131);
+  assert.match(longOut.at(-2).text, /echo 174.*last/s);
+  assert.equal(longOut.filter(x=>x.cache_control).length,2);
+});
+
 test("lệnh chỉ đọc (đợt 2): arch chạy chương trình, git config/branch/tag ghi, ls-remote nhận URL hay cờ lạ, uniq/xxd ghi file", () => {
   const readOnly = (command) => isReadOnlyShell(analyzeShell(command));
   for (const command of [
