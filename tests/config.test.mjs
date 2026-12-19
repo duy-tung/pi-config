@@ -26,6 +26,15 @@ function fixture(platform) {
   return { p, options, files, read, json, profile };
 }
 
+test("cấu hình cấp cho Parent có hướng dẫn tự làm và điều kiện giao việc", () => {
+  const { p, profile, read } = fixture("darwin");
+  const instructions = read(p.join(profile.agentDir, "AGENTS.md"));
+  assert.equal(instructions, fs.readFileSync(path.join(repoDir, "assets/AGENTS.md"), "utf8"));
+  assert.match(instructions, /mặc định parent tự triển khai/iu);
+  assert.match(instructions, /`worker`.*độc lập.*ghép/iu);
+  assert.match(instructions, /`reviewer`.*kiểm độc lập.*rủi ro/iu);
+});
+
 for (const platform of ["darwin", "linux", "win32"]) {
   test(`${platform}: một cấu hình Pi, model, thinking và phạm vi extension`, () => {
     const { p, options, json, profile, read, files } = fixture(platform);

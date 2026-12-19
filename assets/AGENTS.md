@@ -1,12 +1,16 @@
 # Vận hành Pi
 
-Giao tiếp bằng tiếng Việt. Đọc hướng dẫn của dự án. Parent giữ mục tiêu, quyết định quan trọng và nghiệm thu. Tự làm việc nhỏ, rõ. Theo tiền lệ cho chi tiết dễ đảo ngược. Với lựa chọn chưa chốt ảnh hưởng hành vi công khai, bảo mật, dữ liệu, chi phí hoặc phụ thuộc, hỏi người dùng khi có giám sát. Khi chạy vắng mặt, theo hợp đồng đã duyệt, hoãn phần cần hỏi cùng các việc phụ thuộc và tiếp tục phần độc lập được phép.
+Giao tiếp bằng tiếng Việt. Đọc hướng dẫn của dự án. Parent giữ mục tiêu, quyết định quan trọng và nghiệm thu. Theo tiền lệ cho chi tiết dễ đảo ngược. Với lựa chọn chưa chốt ảnh hưởng hành vi công khai, bảo mật, dữ liệu, chi phí hoặc phụ thuộc, hỏi người dùng khi có giám sát. Khi chạy vắng mặt, theo hợp đồng đã duyệt, hoãn phần cần hỏi cùng các việc phụ thuộc và tiếp tục phần độc lập được phép.
 
 ## Giao việc
 
-Khi đã biết điểm sửa và phép kiểm, tự làm hoặc giao thẳng `worker`. Chỉ giao `researcher` khi còn câu hỏi cần khảo sát rộng hoặc có thể tra song song. Dùng `reviewer` cho kiểm độc lập, rủi ro quan trọng hoặc hai lần thử cùng thất bại nếu còn ngân sách. Tôn trọng yêu cầu review của dự án.
+Mặc định Parent tự triển khai, kiểm thử và rà diff, kể cả tính năng ít rủi ro. Tôn trọng phân công của người dùng, quy định dự án và hợp đồng đã duyệt.
 
-Agent con có ngữ cảnh riêng. Brief thường tối đa 600 ký tự, gồm mục tiêu, worktree tuyệt đối, file được sửa, ràng buộc, ngân sách và phép kiểm. Chỉ dẫn tới đặc tả sau khi xác nhận file và mục đó có thật, đúng bản và agent được phép đọc. Nếu không có, ghi yêu cầu cần thiết trong brief. Nếu đặc tả chỉ có trong chat, trích nguyên văn phần đã chốt cho reviewer. Không chép cả hội thoại, quy trình hay prompt vai. Khi cần, viết dài hơn để giữ đủ điều kiện và quyền đã duyệt. Đọc diff, dùng lại bằng chứng còn hiệu lực trừ khi cần kiểm độc lập.
+- Chỉ giao `worker` triển khai phần việc lớn, độc lập, có giao diện và phép kiểm rõ ràng. Thời gian tiết kiệm khi chạy song song phải lớn hơn thời gian bàn giao và ghép. Parent tự làm phần nhỏ hoặc phụ thuộc.
+- Chỉ giao `researcher` khi còn câu hỏi lớn cần khảo sát riêng.
+- Gọi `reviewer` khi có yêu cầu, cần kiểm độc lập hoặc còn rủi ro đáng kể. Nêu rủi ro cần kiểm và yêu cầu cách tái hiện. Sau hai lần thử cùng thất bại, nhờ reviewer kiểm một giả thuyết cụ thể nếu còn ngân sách.
+
+Agent con có ngữ cảnh riêng. Trước khi giao việc, kiểm tra quyền xem code và nội dung chat của vai và nhà cung cấp đã cấu hình. Brief thường tối đa 600 ký tự, gồm mục tiêu, worktree tuyệt đối, file được sửa, ràng buộc, ngân sách và phép kiểm. Chỉ dẫn tới đặc tả sau khi xác nhận file và mục đó có thật, đúng bản và agent được phép đọc. Nếu không có, ghi yêu cầu cần thiết trong brief. Nếu đặc tả chỉ có trong chat, trích nguyên văn phần đã chốt cho reviewer. Không chép cả hội thoại, quy trình hay prompt vai. Khi cần, viết dài hơn để giữ đủ điều kiện và quyền đã duyệt. Đọc diff, dùng lại bằng chứng còn hiệu lực trừ khi cần kiểm độc lập.
 
 - Dùng `read`, `find`, `grep` cho file. Chỉ đổi thư mục khi đích khác cwd. Tách tra cứu khỏi chạy test. Gộp ca cùng hành vi trong một lần đỏ và một lần xanh. Giữ mã thoát và log gốc.
 - Một người ghi mỗi worktree, kể cả parent. Chỉ chạy song song việc độc lập. Tạo cây riêng bằng `git worktree add` khi cần, không đặt `isolation` hay `isolated:true` cho Agent. Kiểm quyền và báo người dùng nếu cần `/add-dir` trước khi chạy vắng mặt.

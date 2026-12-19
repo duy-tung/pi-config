@@ -62,7 +62,7 @@ Mọi model dùng context của catalog Pi (Opus 5.5 1M). Theme Rosé Pine Moon.
 
 ## Phiên dài và skill cài riêng
 
-Phiên chính tự làm việc nhỏ. Khi đã biết chỗ sửa và phép kiểm, có thể [giao thẳng worker](docs/subagents.md#giao-việc) mà không cần một lượt khảo sát. Chỉ giao qua `Agent` khi cần tách ngữ cảnh, thực hiện song song hoặc kiểm độc lập. Với shell job dài, đặt `timeoutSeconds` trong ngân sách còn lại. Khi dừng, đối chiếu các ID trong `/agents` và `/jobs`. Một thông báo muộn có thể đánh thức phiên chính nhưng không cấp thêm ngân sách.
+Phiên chính mặc định tự làm và tự kiểm. [Giao việc](docs/subagents.md#giao-việc) khi người dùng hoặc dự án yêu cầu, khi cần khảo sát rộng, kiểm độc lập hoặc có phần việc lớn đáng chạy song song. Với shell job dài, đặt `timeoutSeconds` trong ngân sách còn lại. Khi dừng, đối chiếu các ID trong `/agents` và `/jobs`. Một thông báo muộn có thể đánh thức phiên chính nhưng không cấp thêm ngân sách.
 
 Quy trình và hồ sơ tiến độ thuộc skill của người dùng. Bộ cài hoạt động độc lập với các skill này. Khi nâng cấp, đối chiếu `AGENTS.md` đã tuỳ chỉnh với [bản mặc định](assets/AGENTS.md). Nếu từng dùng file hướng dẫn phân việc riêng, chuyển những tuỳ chỉnh còn cần vào prompt của vai tương ứng và bỏ tham chiếu cũ trong `APPEND_SYSTEM.md`. Installer giữ nguyên các file cá nhân.
 
