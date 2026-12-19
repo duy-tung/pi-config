@@ -12,7 +12,6 @@
     "@juicesharp/rpiv-ask-user-question": "2.16.0",
     "@juicesharp/rpiv-todo": "2.16.0",
     "@tintinweb/pi-subagents": "0.26.3",
-    "pi-advisor-flow": "0.18.2",
     "pi-open-tui": "0.4.10",
     "pi-web-access": "0.48.0",
     "pi-background-tasks": "file:../../vendor/pi-background-tasks-2.6.10-pi1100.tgz",

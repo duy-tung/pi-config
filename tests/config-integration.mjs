@@ -31,7 +31,7 @@ const fixture = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `pi-config
 const agentDir = path.join(fixture, "fixture agent");
 const cwd = path.join(fixture, "fixture workspace");
 for (const dir of [agentDir, cwd]) fs.mkdirSync(dir, { recursive: true });
-for (const name of ["settings.json", "keybindings.json", "advisor.json", "subagents.json", "open-tui.json"]) {
+for (const name of ["settings.json", "keybindings.json", "subagents.json", "open-tui.json"]) {
   if (fs.existsSync(path.join(configuration.agentDir, name))) fs.copyFileSync(path.join(configuration.agentDir, name), path.join(agentDir, name));
 }
 fs.mkdirSync(path.join(agentDir, "agents"));
@@ -64,11 +64,6 @@ if (settings.rewind) Object.assign(settings.rewind, { storageDir: path.join(fixt
 writeJson(path.join(agentDir, "settings.json"), settings);
 writeJson(credentialFile, {"fixture-secret": {type: "api_key", key: "synthetic-private-credential"},
   anthropic: {type: "oauth", access: "sk-ant-oat01-synthetic-fixture", refresh: "synthetic-refresh", expires: Date.now() + 3600000}});
-const advisorFile = path.join(agentDir, "advisor.json");
-const advisor = readJson(advisorFile);
-// Giữ alwaysOn và gate của bản cài (executor theo model của phiên); chỉ thay model advisor bằng model giả.
-Object.assign(advisor, { advisor: "config-test/worker" });
-writeJson(advisorFile, advisor);
 // Dùng routing web của bản cài; bật thêm tuỳ chọn tìm bằng Claude cho model khác Claude để kiểm cả hai nhánh của
 // provider anthropic.
 const webConfig = readJson(path.join(configuration.agentDir, "web-search.json"));
@@ -217,10 +212,11 @@ async function check(name, fn) {
 }
 await check("single session exposes slash commands and only one model delegation system", async () => {
   const commands = session.extensionRunner.getRegisteredCommands().map(command => command.name);
-  for (const name of ["bg", "jobs", "logs", "kill", "advisor", "advisor-off", "rewind", "redo", "clear", "permissions", "claude-usage", "agents"])
+  for (const name of ["bg", "jobs", "logs", "kill", "rewind", "redo", "clear", "permissions", "claude-usage", "agents"])
     assert.ok(commands.includes(name), `Missing /${name}`);
   // /permissions là menu duy nhất của cổng permission (gộp /auto-mode cũ). Model của vai đổi trong /agents, không có /models.
   assert.ok(!commands.includes("models"), "/models đã gỡ");
+  assert.ok(!commands.some(name => name.startsWith("advisor")), "đã gỡ các lệnh Advisor");
   assert.ok(!commands.includes("auto-mode"), "/auto-mode đã gộp vào /permissions");
   // /rewind không còn alias: một lệnh cho một việc (Esc Esc mở cùng menu).
   for (const alias of ["checkpoint", "undo"]) assert.ok(!commands.includes(alias), `/${alias} đã gỡ, dùng /rewind`);
@@ -386,8 +382,7 @@ await check("background shell job wakes the main session when it ends; triggerOn
   assert.equal(result[0].details.task.triggerOnCompletion, true, "bg_run wakes the model by default");
   assert.match(JSON.stringify(result[0].content), /Automatic follow-up turn: enabled/u);
   // The terminal notification starts a model turn by itself: nobody sends a message.
-  // Input of the turn a request starts: everything after the last assistant message. With Advisor log feedback on,
-  // pi-advisor-flow appends its hidden advisor-budget message at run start, so the notification is not necessarily the last one.
+  // Input of the turn a request starts: everything after the last assistant message.
   const turnInput = (request) => request.messages.slice(request.messages.findLastIndex((message) => message.role === "assistant") + 1);
   const wake = await waitFor(() => control.seen.slice(seen).map(turnInput).map((input) => input.find((message) => notifies(message, taskId))).find(Boolean),
     "Completion notification starts a turn");
@@ -405,16 +400,17 @@ await check("background shell job wakes the main session when it ends; triggerOn
     "Quiet job notification is recorded");
   await delay(300);
   assert.equal(control.seen.length, seen, "triggerOnCompletion:false must not start a turn");
-});
-await check("advisor is on from startup and uses second fixture model through patched ModelRuntime", async () => {
-  assert.ok(session.getActiveToolNames().includes("ask_advisor"), "alwaysOn phải bật advisor khi mở phiên");
-  await session.prompt("/advisor");
-  control.plans.advice = [final("ADVISOR_APPROVED_FIXTURE")];
-  const result = await run("advisor", [[tool("ask_advisor", { question: "CASE:advice Review local fixture.", gitContext: "none" })]]);
-  assert.equal(result.length, 1); assert.ok(!result[0].isError, JSON.stringify(result));
-  assert.match(JSON.stringify(result), /ADVISOR_APPROVED_FIXTURE/u);
-  assert.ok(control.seen.some((entry) => entry.key === "advice" && entry.model === "worker"));
-  await session.prompt("/advisor-off");
+
+  // A bounded quiet job must terminate even if the child never completes on its own.
+  result = await run("bg-timeout", [[tool("bg_run", { name: "Timeout fixture", command: 'node -e "setTimeout(()=>{},30000)"',
+    isAgent: false, timeoutSeconds: 1, triggerOnCompletion: false })]]);
+  const timedId = result[0]?.details?.task?.id;
+  assert.ok(timedId, JSON.stringify(result));
+  seen = control.seen.length;
+  const timed = await waitFor(() => session.messages.find(m => m.role === "custom" && notifies(m, timedId)), "Timeout notification");
+  assert.match(JSON.stringify(timed), /timed out after 1s/i);
+  await delay(300);
+  assert.equal(control.seen.length, seen, "a quiet timeout must not wake the parent");
 });
 await check("rewind restores code and conversation like Claude Code; Redo in the menu and /redo bring them back", async () => {
   const fileA = path.join(cwd, "rewind-a.txt"), fileB = path.join(cwd, "rewind-b.txt");

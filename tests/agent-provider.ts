@@ -20,11 +20,13 @@ export default function (pi) {
       // Bộ phân loại của pi-auto-mode: trả lời từ hàng đợi riêng (mặc định cho phép).
       const serialized = JSON.stringify(context);
       const classifier = serialized.includes("You are the permission classifier for Pi");
-      // Advisor có system prompt riêng; hội thoại dựng lại vẫn chứa CASE của parent nên tách trước.
-      const role = classifier ? "classifier" : serialized.includes("You are the Advisor: a senior engineer") ? "advisor" : undefined;
-      const key = role ?? [...text.matchAll(/CASE:([a-z0-9_-]+)/g)].at(-1)?.[1] ?? control.fallbackKey;
+      // A wrap-up steer is a new user message without a case marker.
+      const prompt = text.includes("You have reached your turn limit.") ? context.messages
+        .filter(m => m.role === "user").map(m => JSON.stringify(m.content)).join("\n") : text;
+      const key = classifier ? "classifier" : [...prompt.matchAll(/CASE:([a-z0-9_-]+)/g)].at(-1)?.[1] ?? control.fallbackKey;
       void (async () => {
         await Promise.resolve(); // Phát sự kiện sau khi agent đã nhận stream.
+        await control.holds?.get(key);
         // Như provider thật: payload đi qua hook before_provider_request của extension trước khi gửi.
         const payload = typeof options?.onPayload === "function" ? await options.onPayload({ model: model.id }, model) : undefined;
         // Pi 0.87 khai báo tool cho model bằng system message trong transcript.

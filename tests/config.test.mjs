@@ -67,7 +67,7 @@ for (const platform of ["darwin", "linux", "win32"]) {
         assert.ok(settings.enabledModels.includes(model), role);
         assert.equal(field("inherit_context"), "false");
         assert.equal(field("isolated"), "false");
-        assert.equal(field("max_turns"), "0", "Không giới hạn số lượt");
+        assert.equal(Number(field("max_turns")), { researcher: 20, worker: 50, reviewer: 25 }[role], role);
         // Worker ghi file: chạy foreground.
         const foreground = role === "worker";
         assert.equal(field("run_in_background"), foreground ? "false" : undefined, role);
@@ -75,12 +75,12 @@ for (const platform of ["darwin", "linux", "win32"]) {
         assert.equal(JSON.parse(field("extensions")).includes("pi-web-access"), role === "researcher", role);
       }
       const subagents = json(p.join(profile.agentDir, "subagents.json"));
-      // Agent nền theo mặc định của pi-subagents (10); chỉ giới hạn worker foreground vì chúng ghi chung một cây làm việc.
-      assert.deepEqual([subagents.maxConcurrent, subagents.maxConcurrentForeground], [undefined, 2]);
+      // Giới hạn nhóm nền độc lập với nhóm foreground.
+      assert.deepEqual([subagents.maxConcurrent, subagents.maxConcurrentForeground], [3, 2]);
       // Model của vai ghim trong file role, đổi bằng /agents; không giới hạn theo enabledModels (Ctrl+P của phiên chính).
       assert.equal(subagents.scopeModels, undefined);
-      // Mặc định của pi-subagents: không giới hạn lượt, chạy nền, nhớ agent giữa các lần gọi.
-      assert.deepEqual([subagents.defaultMaxTurns, subagents.backgroundByDefault, subagents.rememberAgents], [undefined, undefined, undefined]);
+      assert.equal(subagents.graceTurns, 2);
+      assert.deepEqual([subagents.defaultMaxTurns, subagents.backgroundByDefault, subagents.rememberAgents], [30, undefined, undefined]);
       assert.equal(files.filter(file=>file.path.startsWith(p.join(profile.agentDir,"agents")+p.sep)).length,3);
       } else {
         assert.ok(!files.some(file => file.path.startsWith(p.join(profile.agentDir,"agents")+p.sep)));
@@ -88,10 +88,9 @@ for (const platform of ["darwin", "linux", "win32"]) {
       assert.equal(profile.packages.includes("@tintinweb/pi-subagents"), name === "main");
       assert.equal(profile.packages.includes("pi-background-tasks"), true);
       const filtered = Object.fromEntries(settings.packages.filter(entry=>typeof entry === "object").map(({source, ...rest})=>[p.basename(source), rest]));
-      assert.deepEqual(filtered, profile.packages.includes("@tintinweb/pi-subagents")
-        ? {"pi-subagents": {skills: []}, "pi-background-tasks": {extensions: ["dist/extensions/background-tasks.js"]}, "pi-advisor-flow": {skills: []}}
-        : {"pi-background-tasks": {extensions: ["dist/extensions/background-tasks.js"]}, "pi-advisor-flow": {skills: []}});
-      assert.equal(profile.packages.includes("pi-advisor-flow"), name === "main");
+      assert.deepEqual(filtered, {"pi-subagents": {skills: []}, "pi-background-tasks": {extensions: ["dist/extensions/background-tasks.js"]}});
+      assert.equal(profile.packages.includes("pi-advisor-flow"), false);
+      assert.equal(manifest.dependencies["pi-advisor-flow"], undefined);
       assert.equal(profile.packages.includes("pi-workspace-history"), false);
     }
     // pi-usage đã gỡ: không còn /fast và pi-usage.json.
@@ -151,7 +150,7 @@ for (const platform of ["darwin", "linux", "win32"]) {
     }
   });
 
-  test(`${platform}: không xuất credential; advisor đúng cấu hình đã chọn`, () => {
+  test(`${platform}: không xuất credential, bỏ cấu hình và chỉ dẫn Advisor`, () => {
     const { p, options, files, json, profile } = fixture(platform);
     assert.equal(new Set(files.map(({ path: file }) => file)).size, files.length);
     for (const file of files) {
@@ -160,36 +159,8 @@ for (const platform of ["darwin", "linux", "win32"]) {
       assert.doesNotMatch(file.content, /\/Users\/tung|apikey_[a-z0-9]|fc-[a-f0-9]{20}|[A-Z_]*(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN)=/u);
     }
     {
-      if (profile.packages.includes("pi-advisor-flow")) {
-      const advisor = json(p.join(profile.agentDir, "advisor.json"));
-      const settings = json(p.join(profile.agentDir, "settings.json"));
-      // Luôn bật, không ghim executor: model và thinking của phiên chính theo settings.json (/model, /thinking của Pi).
-      assert.equal(advisor.alwaysOn, true);
-      assert.equal(settings.defaultModel, "claude-opus-5-5");
-      assert.equal(advisor.executor, undefined);
-      assert.equal(advisor.executorEffort, undefined);
-      assert.equal(advisor.advisor, "anthropic/claude-fable-5-1");
-      assert.equal(advisor.advisorEffort, "high");
-      // Khi request tới advisor lỗi, thử lại một lần với Opus (cùng advisorEffort). Fallback trùng model của phiên chính,
-      // nên phải tắt chặn advisor trùng model; mặc định đặt advisor khác main nên lượt gọi chính không đổi.
-      assert.equal(advisor.advisorFallbackModel, "anthropic/claude-opus-5-5");
-      assert.equal(advisor.advisorDisableSameModel, false);
-      // Gate là hướng dẫn trong prompt: khi lỗi lặp lại và trước khi báo xong; không có gate cứng chặn phiên. Người dùng
-      // đổi gate và số lượt bằng /advisor-settings; cài lại giữ giá trị đó (gộp ba chiều).
-      assert.deepEqual([advisor.advisorPlanGate, advisor.advisorFailureGate, advisor.advisorCompletionGate], [false, true, true]);
-      assert.equal(advisor.advisorAutoLoopGate, false);
-      assert.equal(advisor.gateFailureMode, "warn-and-continue");
-      assert.equal(advisor.advisorMaxCallsPerSession, undefined, "không giới hạn số lần gọi mỗi phiên");
-      // Diff đầy đủ chiếm tối đa một nửa contextMaxChars: 20.000 ký tự diff, còn ít nhất 40.000 cho hội thoại.
-      assert.equal(advisor.advisorGitContext, "full");
-      assert.equal(advisor.advisorGitContextMaxChars, undefined, "mặc định 20.000 của pi-advisor-flow");
-      assert.ok(advisor.contextMaxChars >= 2 * 20000);
-      assert.equal(advisor.advisorRedactSecrets, true);
-      assert.equal(advisor.advisorTrackedFileContent, false);
-      assert.equal(advisor.advisorUntrackedContent, false);
-      // Advisor đã có hội thoại; không gửi thêm AGENTS.md (mặc định bật từ 0.10.0) để request advisor nhỏ hơn.
-      assert.equal(advisor.advisorAgentsMdContext, false);
-      } else assert.ok(!files.some(file => file.path === p.join(profile.agentDir,"advisor.json")));
+      assert.ok(!files.some(file => file.path === p.join(profile.agentDir,"advisor.json")));
+      for (const {content} of files) assert.doesNotMatch(content, /ask_advisor|pi-advisor-flow|advisor-models/iu);
       assert.ok(!files.some(file => /goal/u.test(p.basename(file.path))), "pi-goal-x đã gỡ");
       assert.equal(json(p.join(profile.agentDir, "settings.json")).cacheWarming, "idle");
       if (profile.packages.includes("@tintinweb/pi-subagents")) assert.equal(json(p.join(profile.agentDir, "subagents.json")).fallbackSubagent, "none");
@@ -203,7 +174,7 @@ test("Đầu vào tương đối bị từ chối để không ghi nhầm worksp
   assert.throws(() => buildConfiguration({ ...options, agentDir: ".pi/agent" }), /agentDir phải là đường dẫn tuyệt đối/u);
 });
 
-test("model mặc định đi tới mọi file gốc (settings, file role, advisor); model phân loại không phải một vai", () => {
+test("model mặc định đi tới mọi file gốc (settings, file role); model phân loại không phải một vai", () => {
   const root = "/home/dev/pi", agentDir = "/home/dev/agent";
   const files = buildConfiguration({ root, agentDir, platform: "linux", home: "/home/dev", repoDir, modelDefaults });
   const read = (name) => files.find((entry) => entry.path === path.posix.join(agentDir, name)).content;
@@ -216,10 +187,7 @@ test("model mặc định đi tới mọi file gốc (settings, file role, advis
   assert.match(frontmatter("worker"), /^model: anthropic\/claude-opus-5-5\nthinking: high$/mu);
   assert.match(frontmatter("reviewer"), /^model: anthropic\/claude-fable-5-1\nthinking: high$/mu);
   assert.match(frontmatter("researcher"), /^model: anthropic\/claude-sonnet-5-5\nthinking: high$/mu);
-  // Model của từng vai đổi thẳng trong file gốc (/model, /agents, /advisor-models): không còn lớp cấu hình hay lệnh riêng.
+  // Model của từng vai đổi thẳng trong file gốc (/model, /agents): không còn lớp cấu hình hay lệnh riêng.
   assert.ok(!files.some((entry) => /model-roles/u.test(entry.path)));
   assert.ok(!settings.extensions.some((entry) => entry.endsWith("model-roles")));
-  const advisor = JSON.parse(read("advisor.json"));
-  assert.deepEqual([advisor.advisor, advisor.advisorEffort, advisor.alwaysOn], ["anthropic/claude-fable-5-1", "high", true]);
-  assert.ok(!Object.hasOwn(advisor, "executor") && !Object.hasOwn(advisor, "executorEffort"), "advisor theo model và thinking của phiên chính");
 });

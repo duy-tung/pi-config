@@ -4,22 +4,20 @@ import {pathToFileURL} from 'node:url';
 
 /**
  * Model và mức thinking của các vai nằm thẳng trong file gốc mà Pi và các package đọc, không có lớp cấu hình riêng:
- * - main: settings.json, đổi bằng /model của Pi (Ctrl+S lưu làm mặc định); executor của advisor theo model của phiên,
- *   chỉ ghim khi advisor.json có executor (/advisor-models);
- * - researcher, worker, reviewer: frontmatter của agents/<vai>.md, đổi trong /agents → Agent types → vai → Model/Thinking;
- * - advisor: advisor.json, đổi bằng /advisor-models.
+ * - main: settings.json, đổi bằng /model của Pi (Ctrl+S lưu làm mặc định);
+ * - researcher, worker, reviewer: frontmatter của agents/<vai>.md, đổi trong /agents → Agent types → vai → Model/Thinking.
  * assets/configs/model-defaults.json là mặc định installer ghi vào các file đó; cài lại gộp ba chiều nên giá trị đã đổi
  * được giữ. Model của bộ phân loại auto mode không phải một vai: đặt trong /permissions → Classifier.
  */
 
-export const ROLES = ['main', 'researcher', 'worker', 'reviewer', 'advisor'];
+export const ROLES = ['main', 'researcher', 'worker', 'reviewer'];
 export const SUBAGENT_ROLES = ['researcher', 'worker', 'reviewer'];
 export const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 // Chỗ đổi model của từng vai.
-export const CHANGE_AT = {main: '/model', researcher: '/agents', worker: '/agents', reviewer: '/agents', advisor: '/advisor-models'};
+export const CHANGE_AT = {main: '/model', researcher: '/agents', worker: '/agents', reviewer: '/agents'};
 
 // Thứ tự suy ra enabledModels (Ctrl+P) và thinking mặc định theo model: model của phiên chính đứng đầu.
-const MODEL_ORDER = ['main', 'worker', 'reviewer', 'researcher', 'advisor'];
+const MODEL_ORDER = ['main', 'worker', 'reviewer', 'researcher'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** "provider/id" → {provider, id}; id có thể chứa "/" (vd model của OpenRouter). */
@@ -34,10 +32,6 @@ export function parseModelRef(value) {
 export const loadModelDefaults = root =>
   JSON.parse(fs.readFileSync(path.join(root, 'assets', 'configs', 'model-defaults.json'), 'utf8')).roles;
 
-/**
- * Giá trị mặc định cho từng file gốc. Model và thinking của phiên chính chỉ ghi vào settings.json: advisor không có
- * executor hay executorEffort nên theo model và thinking mà /model, /thinking của Pi đã chọn.
- */
 export function nativeValues(roles) {
   const main = parseModelRef(roles.main.model);
   const levels = {};
@@ -48,7 +42,6 @@ export function nativeValues(roles) {
       modelThinkingLevels: levels, enabledModels: [...new Set(MODEL_ORDER.map(name => roles[name].model))],
     },
     subagents: Object.fromEntries(SUBAGENT_ROLES.map(name => [name, {model: roles[name].model, thinking: roles[name].thinking}])),
-    advisor: {advisor: roles.advisor.model, advisorEffort: roles.advisor.thinking},
   };
 }
 
@@ -107,22 +100,18 @@ const read = file => {
 
 /**
  * Model/thinking đang có hiệu lực theo các file gốc của agent dir, kèm file quyết định giá trị đó.
- * Phiên chính: executor ghim trong advisor.json (và executorEffort khi có) được advisor alwaysOn đặt mỗi lần mở phiên, nên
- * thắng settings.json; không ghim thì là settings.json.
  */
 export function effectiveModelRoles(agentDir) {
   const settings = read(path.join(agentDir, 'settings.json')) ?? {};
-  const advisor = read(path.join(agentDir, 'advisor.json'));
   const result = {};
-  result.main = advisor?.alwaysOn === true && advisor.executor
-    ? {model: advisor.executor, thinking: advisor.executorEffort ?? settings.defaultThinkingLevel, file: 'advisor.json'}
-    : {model: settings.defaultProvider && settings.defaultModel ? `${settings.defaultProvider}/${settings.defaultModel}` : undefined,
-      thinking: settings.defaultThinkingLevel, file: 'settings.json'};
+  const model = settings.defaultProvider && settings.defaultModel ? `${settings.defaultProvider}/${settings.defaultModel}` : undefined;
+  result.main = {
+    model, thinking: settings.modelThinkingLevels?.[model] ?? settings.defaultThinkingLevel, file: 'settings.json',
+  };
   for (const name of SUBAGENT_ROLES) {
     const file = path.join(agentDir, 'agents', `${name}.md`);
     result[name] = {...(fs.existsSync(file) ? roleModel(fs.readFileSync(file, 'utf8')) : {}), file: `agents/${name}.md`};
   }
-  result.advisor = {model: advisor?.advisor, thinking: advisor?.advisorEffort, file: 'advisor.json'};
   return result;
 }
 
@@ -189,7 +178,7 @@ export const roleLabel = role => `${role.model ?? '?'} (${role.thinking ?? '?'})
 
 /** Bảng model đang có hiệu lực của mọi vai cho pi-doctor, kèm chỗ đổi và kết quả kiểm catalog. */
 export async function modelRolesReport({agentDir, modules}) {
-  const lines = ['model của các vai (main đổi bằng /model, researcher/worker/reviewer trong /agents, advisor bằng /advisor-models)'];
+  const lines = ['model của các vai (main đổi bằng /model, researcher/worker/reviewer trong /agents)'];
   const warnings = [], errors = [];
   const effective = effectiveModelRoles(agentDir);
   for (const name of ROLES) lines.push(`  ${name}: ${roleLabel(effective[name])} theo ${effective[name].file}`);
@@ -208,13 +197,6 @@ export async function modelRolesReport({agentDir, modules}) {
 /** File cấu hình vai của bản trước (mặc định + ghi đè, đổi bằng /models): installer chuyển vào backups. */
 export const LEGACY_MODEL_ROLES = 'model-roles.json';
 
-/** Đặt model/thinking của mọi vai vào object của một file gốc JSON (sửa tại chỗ, giữ thứ tự khóa sẵn có). */
-function setNativeModels(kind, value, models) {
-  if (kind === 'settings') Object.assign(value, models.settings);
-  else if (kind === 'advisor') Object.assign(value, models.advisor);
-  return value;
-}
-
 /**
  * Nội dung một file gốc theo base của lần cài trước nhưng với model/thinking của roles (mặc định thuần, không có ghi
  * đè của model-roles.json): dùng làm base mới khi chuyển đổi, để gộp ba chiều coi giá trị ghi đè đang nằm trong file
@@ -223,5 +205,5 @@ function setNativeModels(kind, value, models) {
 export function rebaseModels(kind, base, roles) {
   const models = nativeValues(roles);
   if (SUBAGENT_ROLES.includes(kind)) return setRoleModel(base, models.subagents[kind]);
-  return `${JSON.stringify(setNativeModels(kind, JSON.parse(base), models), null, 2)}\n`;
+  return `${JSON.stringify({...JSON.parse(base), ...models.settings}, null, 2)}\n`;
 }

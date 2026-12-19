@@ -29,7 +29,7 @@ const fixture = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `pi-config
 const agentDir = path.join(fixture, "fixture agent");
 const cwd = path.join(fixture, "fixture workspace");
 for (const dir of [agentDir, cwd]) fs.mkdirSync(dir, { recursive: true });
-for (const name of ["settings.json", "keybindings.json", "advisor.json", "subagents.json", "open-tui.json"]) {
+for (const name of ["settings.json", "keybindings.json", "open-tui.json"]) {
   if (fs.existsSync(path.join(configuration.agentDir, name))) fs.copyFileSync(path.join(configuration.agentDir, name), path.join(agentDir, name));
 }
 // Kiểm cơ chế của bản cài với các vai đặt sang model của provider giả (GLM, Kimi của OpenCode Go như khi người dùng
@@ -40,13 +40,18 @@ const defaults = modelRoles.nativeValues({
   researcher: { model: "opencode-go/glm-5.3-flash", thinking: "max" },
   worker: { model: "opencode-go/glm-5.3", thinking: "max" },
   reviewer: { model: "opencode-go/kimi-k3", thinking: "high" },
-  advisor: { model: "opencode-go/kimi-k3", thinking: "high" },
 });
 const modelId = (ref) => modelRoles.parseModelRef(ref).id;
+// pi-test also runs on customized machines. Only the disposable copy needs
+// deterministic pool sizes, join settings and turn budgets for these checks.
+fs.copyFileSync(path.join(installRoot, "assets", "configs", "subagents.json"), path.join(agentDir, "subagents.json"));
 fs.mkdirSync(path.join(agentDir, "agents"));
 for (const name of modelRoles.SUBAGENT_ROLES) {
   const role = fs.readFileSync(path.join(configuration.agentDir, "agents", `${name}.md`), "utf8");
-  fs.writeFileSync(path.join(agentDir, "agents", `${name}.md`), modelRoles.setRoleModel(role, defaults.subagents[name]));
+  const fixtureRole = modelRoles.splitRole(modelRoles.setRoleModel(role, defaults.subagents[name]));
+  const bundled = fs.readFileSync(path.join(installRoot, "assets", "roles", `${name}.md`), "utf8");
+  fixtureRole.fields.max_turns = modelRoles.splitRole(bundled).fields.max_turns;
+  fs.writeFileSync(path.join(agentDir, "agents", `${name}.md`), modelRoles.joinRole(fixtureRole));
 }
 const settings = readJson(path.join(agentDir, "settings.json"));
 settings.autoMode = { ...settings.autoMode, model: "config-test/parent", stateDir: path.join(fixture, "auto-mode") };
@@ -61,13 +66,6 @@ Object.assign(settings, {
 });
 if (settings.rewind) settings.rewind.storageDir = path.join(fixture, "rewind");
 writeJson(path.join(agentDir, "settings.json"), settings);
-// Advisor luôn bật của bản cài, không ghim executor: executor là model của phiên (parent giả thay cho Opus, fixture
-// không có auth Claude).
-const advisorFile = path.join(agentDir, "advisor.json");
-// Đặt giới hạn số lượt (mặc định không giới hạn) và bật Advisor log feedback (pi-advisor-flow 0.14.4 mặc định tắt: không
-// gửi tin nhắn advisor-budget) để kiểm system prompt giữ nguyên khi số lượt còn lại đổi.
-assert.equal(readJson(advisorFile).advisorLogFeedback, undefined, "Bản cài theo mặc định của pi-advisor-flow: không gửi advisor-budget");
-writeJson(advisorFile, { ...readJson(advisorFile), advisor: defaults.advisor.advisor, advisorEffort: defaults.advisor.advisorEffort, advisorMaxCallsPerSession: 5, advisorLogFeedback: true });
 writeJson(path.join(agentDir, "auth.json"), {});
 // Cấu hình web tối thiểu, một provider cố định: kịch bản này chỉ cần web tools có mặt, không tìm kiếm thật.
 writeJson(path.join(agentDir, "web-search.json"), {
@@ -213,11 +211,26 @@ await check('researcher gets pi-web-access tools from its role and reads code wi
   for(const name of ['write','edit'])assert.ok(!reader[0].tools.includes(name),JSON.stringify(reader[0].tools));
   assert.ok(reader.at(-1).messages.some(m=>m.role==='toolResult'&&!m.isError&&JSON.stringify(m.content).includes('SAFE_CONTENT')),'researcher đọc được code');
 });
-await check('worker has no turn limit',async()=>{
+await check('worker can finish a multi-step task despite a shorter tool argument',async()=>{
   const steps=Array.from({length:16},()=>[tool('read',{path:'safe.txt'})]);
   const out=await run('long',invocation('long',{subagent_type:'worker',max_turns:3}),[...steps,final('LONG_DONE')]);
   assert.equal(out[0]?.isError,false,JSON.stringify(out));assert.match(JSON.stringify(out),/LONG_DONE/);
   assert.equal(control.seen.filter(x=>x.key==='child_long').length,17);
+});
+await check('role caps an overlong task and a resumed run even with a larger tool argument',async()=>{
+  const loop=()=>Array.from({length:26},()=>[tool('read',{path:'safe.txt'})]);
+  let resume;
+  for(const id of ['limit','resumed']){
+    const out=await run(id,invocation(id,{max_turns:999,...(resume?{resume}:{})}),loop());
+    const result=out[0]?.details;
+    assert.equal(result?.status,'aborted',JSON.stringify(result));
+    assert.ok(result.agentId);
+    if(resume)assert.equal(result.agentId,resume);
+    resume=result.agentId;
+    const calls=control.seen.filter(x=>x.key==='child_'+id);
+    assert.equal(calls.length,22,'20 turns plus two grace turns per invocation');
+    assert.match(JSON.stringify(calls.at(-1).messages),/reached your turn limit/i);
+  }
 });
 await check('GLM researcher remains read-only',async()=>{
   const out=await run('readonly',invocation('readonly',{subagent_type:'researcher'}),[[tool('write',{path:'forbidden.txt',content:'should-not-exist'})],final('BLOCKED')]);
@@ -282,45 +295,14 @@ async function turnIn(target, key, steps) {
   return target.messages.slice(before).filter(m=>m.role==='toolResult');
 }
 const turn=(key,steps)=>turnIn(session,key,steps);
-// Phần đầu request (system prompt và khai báo tool trước user message đầu tiên): đổi phần này thì mất prompt cache.
-const head=entry=>{const first=entry.messages.findIndex(m=>m.role==='user');return JSON.stringify([entry.systemPrompt??null,entry.messages.slice(0,first<0?0:first)]);};
-await check('advisor (high) is always on for the parent and a consultation keeps the system prompt',async()=>{
-  assert.ok(session.getActiveToolNames().includes('ask_advisor'),'alwaysOn phải bật advisor khi mở phiên');
-  // Không ghim executor: đổi model của phiên (setModel như /model) không ghi gì vào advisor.json.
-  assert.equal(readJson(advisorFile).executor,undefined);
-  control.plans.advisor=[final('Verdict: sound\n\nADVISOR_FIXTURE_OK')];
-  const out=await turn('advisor-one',[[tool('ask_advisor',{})],final('DONE')]);
-  assert.equal(out[0]?.isError,false,JSON.stringify(out));assert.match(JSON.stringify(out),/ADVISOR_FIXTURE_OK/);
-  await turn('advisor-two',[final('DONE')]);
-  const advice=control.seen.filter(x=>x.key==='advisor');
-  assert.equal(advice.length,1);assert.equal(advice[0].model,modelId(defaults.advisor.advisor));assert.equal(advice[0].options.reasoning,defaults.advisor.advisorEffort);
-  // Không còn pi-usage: request của advisor không mang service_tier.
-  assert.equal(advice[0].payload?.service_tier,undefined,JSON.stringify(advice[0].payload));
-  const [one,two]=['advisor-one','advisor-two'].map(key=>head(control.seen.find(x=>x.key===key)));
-  assert.equal(one,two,'System prompt không được đổi sau mỗi lần hỏi advisor');
-  assert.match(one,/after two consecutive materially equivalent failed attempts/);
-  assert.match(one,/Before declaring success, use ask_advisor/);
-  assert.match(one,/Use the latest advisor-budget message for the current call allowance/);
-  // Số lượt còn lại tới model trong tin nhắn ẩn advisor-budget: 5 lượt, đã dùng 1.
-  const budget=control.seen.find(x=>x.key==='advisor-two').messages.filter(m=>JSON.stringify(m.content).includes('Advisor calls remaining this session:'));
-  assert.match(JSON.stringify(budget.at(-1)?.content),/Advisor calls remaining this session: 4\./,JSON.stringify(budget));
-  assert.doesNotMatch(one,/Before committing to a materially consequential plan/);
-});
-await check('/advisor-off lasts into the next session; alwaysOn brings the advisor back',async()=>{
-  await session.prompt('/advisor-off');
-  assert.ok(!session.getActiveToolNames().includes('ask_advisor'));
-  assert.deepEqual([readJson(advisorFile).alwaysOn,readJson(advisorFile).advisorToolsEnabled],[false,false]);
-  // Pi bật mọi tool của extension khi mở phiên; pi-advisor-flow tắt lại advisor theo advisorToolsEnabled.
-  const toolsOfNewSession=async()=>{
-    const freshLoader=new sdk.DefaultResourceLoader({cwd,agentDir});await freshLoader.reload();
-    const {session:fresh}=await sdk.createAgentSession({cwd,agentDir,resourceLoader:freshLoader,modelRuntime:runtime,sessionManager:sdk.SessionManager.inMemory(cwd)});
-    try{await fresh.bindExtensions({uiContext:ui,mode:'rpc',onError:error=>errors.push(error)});return fresh.getActiveToolNames();}
-    finally{await fresh.extensionRunner.emit({type:'session_shutdown',reason:'quit'});fresh.dispose();}
-  };
-  assert.ok(!(await toolsOfNewSession()).includes('ask_advisor'),'Phiên mới sau /advisor-off không được bật advisor');
-  // /advisor-settings → Always on ghi cả hai khóa.
-  writeJson(advisorFile,{...readJson(advisorFile),alwaysOn:true,advisorToolsEnabled:true});
-  assert.ok((await toolsOfNewSession()).includes('ask_advisor'));
+await check('reviewer is available without a second consultation workflow',async()=>{
+  const tools=session.getAllTools().map(tool=>tool.name);
+  assert.ok(tools.includes('Agent'));
+  assert.ok(!tools.some(name=>name.includes('advisor')));
+  await turn('no-advisor',[final('DONE')]);
+  const requests=control.seen.filter(x=>x.key==='no-advisor');
+  assert.equal(requests.length,1);
+  assert.doesNotMatch(JSON.stringify([requests[0].systemPrompt,requests[0].messages]),/ask_advisor|advisor-budget/u);
 });
 
 await check('auto mode like Claude Code: one prompt for the first read outside the workspace, critical rm asks with a countdown',async()=>{
@@ -392,6 +374,31 @@ await check('manual mode asks like Claude Code: edits ask, No with a message, re
   await permissions(/(?!)/u);
   assert.equal(prompts.filter(p=>p.kind==='select').at(-1).title,'Permissions · ⏵⏵ accept edits on');
   await permissions(/^Mode: /u,/^⏵⏵ auto mode on$/u);
+});
+await check('fourth background agent queues until a slot is released',async()=>{
+  const ids=['queue1','queue2','queue3','queue4'];
+  const hold=Promise.withResolvers();
+  control.holds=new Map(ids.map(id=>['child_'+id,hold.promise]));
+  const before=session.messages.length;
+  try {
+    const out=await turn('fanout',[ids.map(id=>tool('Agent',invocation(id,{run_in_background:true}))),final('WAIT')]);
+    assert.equal(out.length,4);
+    assert.equal(out.filter(m=>JSON.stringify(m.content).includes('queued (max 3 concurrent)')).length,1);
+    assert.equal(out.filter(m=>JSON.stringify(m.content).includes('Agent started in background')).length,3);
+  } finally {
+    hold.resolve();
+  }
+  const deadline=Date.now()+15000;
+  while(true){
+    const messages=session.messages.slice(before);
+    // Pi batches completions delivered at the same turn boundary.
+    const finished=messages.filter(m=>m.customType==='subagent-notification')
+      .flatMap(m=>[m.details,...(m.details.others??[])]).filter(d=>d.status==='completed');
+    if(new Set(finished.map(d=>d.id)).size===4&&!session.isStreaming&&!session.pendingMessageCount)break;
+    assert.ok(Date.now()<deadline,'queued work failed to complete');
+    await delay(50);
+  }
+  assert.ok(ids.every(id=>control.seen.some(x=>x.key==='child_'+id)));
 });
 await session.extensionRunner.emit({type:'session_shutdown',reason:'quit'});session.dispose();
 const failed=results.some(r=>r.status==='FAIL')||errors.length>0||networkAttempts.length>0;

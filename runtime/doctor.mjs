@@ -53,13 +53,7 @@ if(fs.existsSync(webSearch)){
 }
 // Model/thinking của file role đã được kiểm ở bảng model phía trên (catalog).
 for(const role of SUBAGENT_ROLES)if(!fs.existsSync(path.join(state.agentDir,'agents',role+'.md')))errors.push(`thiếu role ${role}`);
-const advisorFile=path.join(state.agentDir,'advisor.json');
-if(fs.existsSync(advisorFile)){
-  // executor ghim (nếu có) đã nằm trong bảng model ở trên, ở dòng main.
-  const advisor=read(advisorFile);
-  const gates=[['advisorPlanGate','trước plan'],['advisorFailureGate','lỗi lặp'],['advisorCompletionGate','trước khi xong']].filter(([key])=>advisor[key]!==false).map(([,text])=>text);
-  console.log(`  advisor ${advisor.alwaysOn===true?`luôn bật, gate: ${gates.join(', ')||'không (chỉ khi được gọi)'}; tối đa ${advisor.advisorMaxCallsPerSession??'∞'} lần/phiên`:'tắt'}`);
-}
+console.log(`  permissions.defaultMode: ${s.permissions?.defaultMode ?? 'auto'} (cấu hình người dùng, phiên có thể chọn mode khác)`);
 const auto=s.autoMode??{};
 // Model phân loại đặt trong /permissions → Classifier (autoMode.model của settings.json), không phải một vai.
 const classifier=`${typeof auto.model==='string'&&auto.model.trim()?auto.model.trim():'model của phiên'} (${auto.stage2Reasoning??'low'})`;

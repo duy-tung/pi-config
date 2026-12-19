@@ -7,9 +7,9 @@ import {buildConfiguration} from './lib/config.mjs';
 import {applyPatches} from './lib/patches.mjs';
 import {pruneBackups} from './lib/backups.mjs';
 import {prunePlatformPackages} from './lib/platform-prune.mjs';
-import {backupFile,defaultsFile,describeMerge,reconcileConfigFile,writeAtomic} from './runtime/merge.mjs';
+import {backupFile,defaultsFile,describeMerge,planConfigFile,writeConfigPlan,writeAtomic} from './runtime/merge.mjs';
 import {acquireInstallLock} from './runtime/install-lock.mjs';
-import {mergesConfig,reconcileResources} from './lib/resources.mjs';
+import {mergesConfig,reconcileResources,retireAdvisor} from './lib/resources.mjs';
 import {LEGACY_MODEL_ROLES,SUBAGENT_ROLES,checkCatalog,loadModelDefaults,rebaseModels} from './runtime/model-roles.mjs';
 import {run,npmCli,npmTimeout,readJson,writeJson,sha256,shellQuote,assertSafePath} from './lib/system.mjs';
 
@@ -62,9 +62,11 @@ function managed(file,content,mode=0o600){
 // Cấu hình JSON của agent dir và file role: gộp mặc định mới với phần người dùng và Pi đã sửa, báo mục đã gộp và xung đột.
 function managedJson(file,content){
   wanted.add(file);
-  const result=reconcileConfigFile({root,file,content,recorded:previous?.files[file],backup});
+  const result=planConfigFile({root,file,content,recorded:previous?.files[file]});
   if(result.preserved){preserved.push(result.preserved==='invalid'?`${file} (không đọc được ${path.extname(file)==='.md'?'frontmatter':'JSON'} nên chưa gộp mặc định mới)`:file);return;}
-  if(result.changes.length||result.conflicts.length)merged.push({file,...result});
+  if(file===path.join(agentDir,'settings.json'))retireAdvisor({root,agentDir,state,wanted},result);
+  writeConfigPlan(result,{backup});
+  if(result.changes.length||result.conflicts.length)merged.push(result);
   if(state.files[file]!==result.recorded){state.files[file]=result.recorded;writeJson(statePath,state);}
 }
 /**
@@ -76,7 +78,7 @@ function retireModelRoles(){
   const file=path.join(agentDir,LEGACY_MODEL_ROLES);
   if(!fs.existsSync(file))return;
   const roles=loadModelDefaults(fs.existsSync(path.join(root,'assets','configs','model-defaults.json'))?root:repoDir);
-  for(const [kind,name] of [['settings','settings.json'],['advisor','advisor.json'],...SUBAGENT_ROLES.map(role=>[role,path.join('agents',`${role}.md`)])]){
+  for(const [kind,name] of [['settings','settings.json'],...SUBAGENT_ROLES.map(role=>[role,path.join('agents',`${role}.md`)])]){
     const target=path.join(agentDir,name),baseFile=defaultsFile(root,target);
     if(!fs.existsSync(baseFile))continue;
     let base;
@@ -86,7 +88,7 @@ function retireModelRoles(){
   }
   writeJson(statePath,state);
   backup(file);fs.unlinkSync(file);
-  console.log(`Đã chuyển ${file} vào ${path.join(root,'backups')}: model giữ nguyên như đang chạy; giờ đổi bằng /model (phiên chính), /agents (researcher, worker, reviewer) và /advisor-models.`);
+  console.log(`Đã chuyển ${file} vào ${path.join(root,'backups')}: model giữ nguyên như đang chạy; giờ đổi bằng /model (phiên chính), /agents (researcher, worker, reviewer).`);
 }
 function copyTree(from,to){
   for(const entry of fs.readdirSync(from,{withFileTypes:true})){
