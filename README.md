@@ -26,7 +26,7 @@ Chi tiết kiến trúc CPU, công cụ hệ thống và tùy chọn đường d
 
 ## Đăng nhập dịch vụ
 
-1. Chạy `pi`, dùng `/login` và chọn **Anthropic** (gói Pro/Max), hoặc đặt `ANTHROPIC_API_KEY`. Mọi vai mặc định là Claude: parent và worker Opus 5.5, researcher Sonnet 5.5, reviewer và advisor Fable 5.1, bộ phân loại của auto mode Sonnet 5.5. Xem [docs/claude-setup.md](docs/claude-setup.md).
+1. Chạy `pi`, dùng `/login` và chọn **Anthropic** (gói Pro/Max), hoặc đặt `ANTHROPIC_API_KEY`. Mọi vai mặc định là Claude: parent và worker Opus 5.5, researcher Sonnet 5.5, reviewer Fable 5.1, bộ phân loại của auto mode Sonnet 5.5. Xem [docs/claude-setup.md](docs/claude-setup.md).
 2. Tuỳ chọn: model của OpenCode Go (vd GLM) dùng được sau khi `/login` → **OpenCode Go** hoặc đặt `OPENCODE_API_KEY`.
 
 Một cấu hình Pi dùng auth của agent directory. Repo không chứa credential, token hay dữ liệu phiên của người dùng; không nhập key vào chat hoặc commit vào Git.
@@ -38,20 +38,12 @@ Chạy `pi` để mở Claude Opus 5.5/high với toàn bộ công cụ. Các wo
 | Công việc | Lệnh |
 |---|---|
 | Shell job nền | `/bg --name "Dev server" npm run dev`, `/jobs`, `/logs`, `/kill` |
-| Ý kiến cố vấn | `/advisor-manual`, `/advisor-settings`, `/advisor-off`, `/advisor` |
 | Rewind code/hội thoại | `Esc Esc`, `/rewind`, `/redo`; `/clear` mở phiên mới |
 | Permission | `/permissions` (đổi mode manual / accept edits / auto / [bypass], model phân loại, lệnh bị chặn, luật, `test <lệnh>`), `/add-dir` |
 | Model và reasoning | `/model`, `/thinking`, `Shift+Tab` (hoặc `Alt+T`) đổi mức thinking |
-| Công cụ và giao diện | `/agents`, `/usage`, `/claude-usage`, `/open-tui` |
+| Công cụ và giao diện | `/agents`, `/claude-usage`, `/open-tui` |
 
-Advisor (pi-advisor-flow) luôn bật khi mở phiên: executor là model của phiên (mặc định Opus/high), advisor là Fable 5.1/high.
-- System prompt dặn Opus gọi `ask_advisor` sau hai lần thử tương đương cùng thất bại và trước khi báo xong việc không nhỏ. Không giới hạn số lần mỗi phiên; không có gate cứng chặn phiên. Đổi gate và số lượt bằng `/advisor-settings`; cài lại giữ giá trị đã đổi.
-- Advisor không có tool. Nó thấy tối đa 60.000 ký tự gồm hội thoại gần nhất và diff chưa commit (diff tối đa 20.000 ký tự, đã che secret); không gửi kèm `AGENTS.md` (`advisorAgentsMdContext: false`). Thay đổi lớn vẫn nên giao reviewer.
-- Request tới advisor lỗi thì thử lại một lần với Opus 5.5 (`advisorFallbackModel`, cùng mức thinking của advisor), tính là một lượt. Fallback trùng model của phiên chính nên `advisorDisableSameModel` tắt: nếu đổi phiên chính sang chính model advisor, advisor vẫn được gọi thay vì bỏ qua.
-- System prompt giữ nguyên sau mỗi lần hỏi, để Opus không mất prompt cache. Từ pi-advisor-flow 0.14.4, tin nhắn ẩn `advisor-budget` báo số lượt còn lại chỉ gửi khi bật **Advisor log feedback** trong `/advisor-settings` (mặc định tắt); pi-config không giới hạn số lượt nên giữ mặc định. Đặt giới hạn mà muốn model biết số lượt còn lại thì bật mục đó.
-- `/advisor-off` tắt hẳn, kể cả các phiên sau; bật lại ở `/advisor-settings` → Always on hoặc bằng `/advisor`. Executor theo model của phiên: `/model` đổi model chính, Ctrl+S lưu làm mặc định. Khi `advisor.json` có `executor` (chọn executor trong `/advisor-models`), mỗi phiên mở bằng model đó; từ pi-advisor-flow 0.17.0, `/model` chỉ đổi model của phiên đang chạy và không ghi vào `executor` nữa (đổi executor ghim bằng `/advisor-models`).
-- Từ pi-advisor-flow 0.16.0 có thêm tool `advisor_config`: khi bạn yêu cầu, model đọc hoặc đổi cấu hình advisor và hỏi xác nhận trước khi ghi (phiên không có UI thì không ghi). pi-config giữ mặc định này của upstream; skill đi kèm package thì không nạp.
-- Mở phiên khi chưa đăng nhập Claude thì Pi báo `Advisor models are not configured or available` và phiên chạy không có advisor; đăng nhập rồi chạy `/advisor`.
+Khi hai lần thử cùng thất bại hoặc cần phản biện độc lập, giao `reviewer` đọc bằng chứng và kiểm tra một giả thuyết cụ thể. Parent quyết định có thử tiếp trong phạm vi được giao hay dừng và báo vướng mắc.
 
 Background cung cấp shell jobs. Khi job kết thúc (xong, lỗi hoặc bị dừng), thông báo `<background-task-notification>` tự mở lượt mới cho phiên chính, nên model kết thúc lượt thay vì chờ hay hỏi trạng thái liên tục; không cần gửi tin để nó làm tiếp. Với dev server, watcher hoặc job không cần xử lý khi xong, model đặt `triggerOnCompletion:false`: thông báo vẫn vào hội thoại nhưng không đánh thức model. Model delegation dùng `Agent`.
 
@@ -64,9 +56,15 @@ Permission (`pi-auto-mode`, extension của repo) có bốn mode như Claude Cod
 
 **Manual** (mode default của Claude Code) quyết định như auto nhưng hỏi bạn thay cho bộ phân loại, kể cả khi sửa file và đọc ngoài workspace (cho đọc cả thư mục tới hết phiên); không gọi model nào, không có UI thì chặn. Hộp hỏi có Yes; Yes, and don't ask again (lệnh shell lưu luật theo tiền tố cho repo, dùng chung mọi worktree, ngoài repo; sửa file thì chuyển sang accept edits); Yes, and switch to auto mode (lệnh shell); No (dừng lượt); No, and tell Pi what to do differently. **Accept edits** như manual nhưng sửa file và `mkdir`/`touch`/`rm`/`rmdir`/`mv`/`cp`/`sed -i` trong workspace chạy ngay.
 
-**Bypass** như Claude Code: chỉ có khi mở Pi bằng `--dangerously-skip-permissions` (hoặc `--permission-mode bypass`, `--allow-dangerously-skip-permissions`); chạy mọi thứ trừ luật deny và ask. `rm` vào `/`, `~` hay thư mục làm việc thì hỏi bạn trước, ở auto và bypass có đếm ngược 2 phút. Không có lớp chặn riêng cho git phá huỷ: auto để bộ phân loại xét, manual hỏi, bypass chạy. Mode đổi trong `/permissions` (không có phím tắt; `Shift+Tab` là phím đổi mức thinking của Pi); `/add-dir` thêm thư mục làm việc. `/permissions` là menu duy nhất: đổi mode, model phân loại, xem trạng thái, duyệt lại lệnh bị chặn, xem luật và chạy thử một lệnh. Chi tiết: [docs/auto-mode.md](docs/auto-mode.md).
+**Bypass** có thể chọn khi mở bằng `--dangerously-skip-permissions`, `--permission-mode bypass`, `--allow-dangerously-skip-permissions` hoặc khi `permissions.defaultMode` là `bypass`. Chế độ này bỏ qua bộ phân loại, vẫn giữ luật deny và ask. `rm` vào `/`, `~` hay thư mục làm việc thì hỏi bạn trước, ở auto và bypass có đếm ngược 2 phút. Không có lớp chặn riêng cho git phá huỷ: auto để bộ phân loại xét, manual hỏi, bypass chạy. Mode đổi trong `/permissions` (không có phím tắt; `Shift+Tab` là phím đổi mức thinking của Pi); `/add-dir` thêm thư mục làm việc. `/permissions` là menu duy nhất: đổi mode, model phân loại, xem trạng thái, duyệt lại lệnh bị chặn, xem luật và chạy thử một lệnh. Chi tiết: [docs/auto-mode.md](docs/auto-mode.md).
 
 Mọi model dùng context của catalog Pi (Opus 5.5 1M). Theme Rosé Pine Moon.
+
+## Phiên dài và skill cài riêng
+
+Phiên chính tự làm việc nhỏ. Chỉ giao qua `Agent` khi cần tách ngữ cảnh, thực hiện song song hoặc kiểm độc lập. Với shell job dài, đặt `timeoutSeconds` trong ngân sách còn lại. Khi dừng, đối chiếu các ID trong `/agents` và `/jobs`. Một thông báo muộn có thể đánh thức phiên chính nhưng không cấp thêm ngân sách.
+
+Quy trình và hồ sơ tiến độ thuộc skill của người dùng. Bộ cài hoạt động độc lập với các skill này. Khi nâng cấp, đối chiếu `AGENTS.md` đã tuỳ chỉnh với [bản mặc định](assets/AGENTS.md). Nếu từng dùng file hướng dẫn phân việc riêng, chuyển những tuỳ chỉnh còn cần vào prompt của vai tương ứng và bỏ tham chiếu cũ trong `APPEND_SYSTEM.md`. Installer giữ nguyên các file cá nhân.
 
 ## Agent
 
@@ -80,7 +78,7 @@ Pi dùng `Agent` của **@tintinweb/pi-subagents**:
 
 Parent Claude Opus 5.5/high giữ thiết kế, quyết định quan trọng và nghiệm thu cuối. Reviewer dùng Fable 5.1, khác model với worker.
 
-Bảng trên là cấu hình mặc định. Đổi model và thinking bằng giao diện có sẵn: phiên chính bằng `/model`, researcher/worker/reviewer trong `/agents` → Agent types → chọn vai → Model/Thinking, advisor bằng `/advisor-models`. Muốn một vai dùng GLM thì đăng nhập OpenCode Go rồi đổi tại đây. Cài lại giữ giá trị bạn đã đổi. Xem [docs/models.md](docs/models.md). Model phân loại của auto mode (mặc định Claude Sonnet 5.5/low) không phải một vai: đổi trong `/permissions` → Classifier.
+Bảng trên là cấu hình mặc định. Đổi model và thinking bằng giao diện có sẵn: phiên chính bằng `/model`, researcher/worker/reviewer trong `/agents` → Agent types → chọn vai → Model/Thinking. Muốn một vai dùng GLM thì đăng nhập OpenCode Go rồi đổi tại đây. Cài lại giữ giá trị bạn đã đổi. Xem [docs/models.md](docs/models.md). Model phân loại của auto mode (mặc định Claude Sonnet 5.5/low) không phải một vai: đổi trong `/permissions` → Classifier.
 
 ```text
 @researcher Tìm luồng xử lý timeout và báo file/dòng.
@@ -90,22 +88,23 @@ Bảng trên là cấu hình mặc định. Đổi model và thinking bằng gia
 @reviewer Review diff, nêu lỗi có bằng chứng.
 ```
 
-Agent có context riêng và không giới hạn số lượt; dừng agent bằng `/agents` → chọn agent → `x` hai lần. Khi parent gọi, researcher/reviewer chạy nền theo mặc định (tối đa 10 cùng lúc), worker chạy foreground (tối đa 2); vượt giới hạn thì xếp hàng. Parent điều phối để tránh ghi chồng file. Gõ `@role nội dung` thì agent chạy nền và báo kết quả cho parent khi xong. Task là đúng nội dung bạn gõ. Chi tiết cấu hình, quyền và vòng đời: [docs/subagents.md](docs/subagents.md).
+Agent có context riêng. Mỗi lần chạy hoặc resume, researcher có 20 lượt, worker 50, reviewer 25, cộng 2 lượt kết thúc. Tối đa 3 agent nền và 2 foreground khi giao việc mới. Mỗi worktree chỉ nên có một người ghi. Gõ `@role nội dung` để giao thẳng việc nền. Xem [quyền và vòng đời](docs/subagents.md). Dùng `pi-doctor` để xem permission mode mặc định của người dùng.
 
 ## Công cụ và mặc định
 
 - Web: `web_search` dùng native search của Claude khi model hiện tại là Claude (provider `anthropic`, bản vá pi-web-access); không có provider dự phòng: model khác không tìm được, và lỗi của native search được báo lại cho agent. `fetch_content` tải thẳng trang đích và trích nội dung tại chỗ; khi tải thẳng lỗi (ví dụ trang chặn máy bạn) thì dùng `web_fetch` của Claude qua một request phụ bằng Haiku 5.5. pi-config không cấu hình dịch vụ trích xuất bên thứ ba nào (trang dựng bằng JavaScript có thể trả về ít nội dung); `get_search_content` đọc kho kết quả. Phiên mới hiện `web_enable` để model bật web tools. Chi tiết: [docs/claude-setup.md](docs/claude-setup.md).
 - MCP: không cài. MCP, codemode và `tool_search` dựng sẵn của Pi được tắt trong `extensions` của settings (`-builtin:mcp`, `-builtin:codemode`, `-builtin:tool-search`); provider llama.cpp dựng sẵn cũng tắt (`-builtin:llama.cpp`). Khi cần một server, bật MCP trong `pi config` (Built-in), thêm server bằng `pi mcp add` (ghi `<agent-dir>/mcp.json`) với `"exposure": "direct"`; mỗi tool là `mcp__<server>__<tool>` và đi qua cổng permission như tool khác.
 - Giao diện fullscreen (mặc định từ Pi 1.0): cuộn bằng chuột/trackpad trong Pi (số dòng mỗi nấc theo `fullscreenWheelScrollLines` của Pi, mặc định `auto`), tìm trong transcript bằng **Alt+S** (Ctrl+Shift+F là ô tìm của WezTerm), khi thoát in lại transcript. Muốn giữ scrollback bình thường của terminal thì đặt `"tuiMode": "regular"` trong `settings.json` (cài lại vẫn giữ).
-- Native compaction bật: reserve 16.384, giữ gần nhất 20.000 token. Với cửa sổ 1M, auto-compaction chạy rất muộn; xem context ở footer và chọn ranh giới pha quanh mép 150k.
-- Cache warming ở mức `idle` (mặc định của Pi): khi phiên nghỉ, Pi làm mới prompt cache trước khi hết hạn 5 phút, tối đa 30 phút, để lượt kế tiếp không phải ghi lại cả context; tắt bằng `"cacheWarming": "off"` trong `settings.json` ([docs/claude-setup.md](docs/claude-setup.md#giữ-ấm-prompt-cache)). Advisor bật như mô tả ở trên. Background follow-up chỉ chạy theo thao tác/cấu hình đã chọn.
-- Header/footer/editor do pi-open-tui quản lý. Footer hiển thị model, thinking, quota Claude (phiên 5 giờ, tuần và giới hạn tuần theo model như `fable 92%`; từ header phản hồi và `/api/oauth/usage` khi mở phiên, 15 phút một lần nếu header đã cũ hoặc gói có giới hạn theo model; chi tiết bằng `/claude-usage`), context % kèm token/cửa sổ, token/cost và trạng thái công cụ liên quan (giữ màu extension đặt cho trạng thái). Palette terminal theo theme của phiên và được phục hồi khi thoát.
+- Pi tự nén hội thoại theo cấu hình `compaction`. Footer hiển thị số token đã dùng và dung lượng context của model. Thời điểm nén còn phụ thuộc `reserveTokens` và các giá trị riêng trong `compaction.modelOverrides`.
+- Cache warming ở mức `idle` (mặc định của Pi): khi phiên nghỉ, Pi làm mới prompt cache trước khi hết hạn 5 phút, tối đa 30 phút, để lượt kế tiếp không phải ghi lại cả context; tắt bằng `"cacheWarming": "off"` trong `settings.json` ([docs/claude-setup.md](docs/claude-setup.md#giữ-ấm-prompt-cache)). Background follow-up chỉ chạy theo thao tác/cấu hình đã chọn.
+- pi-open-tui quản lý header, footer và editor. Footer đặt [quota Claude còn lại và thời gian tới lần reset](docs/claude-setup.md#quota-trong-footer-và-claude-usage) cạnh model và mức thinking. Dùng `/claude-usage` để xem chi tiết. Palette terminal theo theme của phiên và được phục hồi khi thoát.
+- Hai tiện ích cài riêng có thể bổ sung thông tin. `/usage` của `@tmustier/pi-usage-extension` tổng hợp token và chi phí từ lịch sử các phiên. `/context` của `pi-context-view` ước tính phần context mà từng nguồn chiếm trong phiên đang mở. Bộ cài không yêu cầu hai tiện ích này.
 - Dán ảnh: `@pi-archimedes/image-paste`, dùng **Ctrl+V** trên macOS/Linux hoặc **Alt+V** trên Windows. Copy ảnh vào clipboard, dán để có marker `[Image #1]`, rồi gửi cùng prompt. Xóa marker để bỏ ảnh; giới hạn 20 MiB/ảnh. Preview chỉ hiện trong UI, ảnh được gửi tới model đúng một lần. Clipboard không có ảnh thì phím này dán đường dẫn file hoặc text. Phím dán ảnh tích hợp của Pi được tắt trong `keybindings.json` để tránh xử lý trùng.
 - Ảnh đọc qua clipboard native của pi-tui. Linux cần desktop X11/Wayland; `wl-clipboard`/`xclip` là các reader thay thế. Terminal không hỗ trợ ảnh inline vẫn gửi được ảnh, chỉ thiếu preview. Chỉ nạp image-paste; phần giao diện của bộ Archimedes không được nạp.
 - Phím trùng phím mặc định của WezTerm được đổi: bảng hoạt động web **Alt+W** (thay Ctrl+Shift+W), thu gọn todo **Alt+O** (thay Ctrl+Shift+T; đặt trong `~/.config/rpiv-todo/config.json`, file của rpiv-todo nằm ngoài agent dir nên installer không ghi).
 - Hàng đợi tin nhắn: `Enter` khi Pi đang chạy để chỉnh hướng, `Alt+Enter` để xếp follow-up, `Alt+Up` để lấy lại tin đang chờ.
 
-`pi-doctor` kiểm dependency và checksum bản vá, in model/thinking đang có hiệu lực của mọi vai (kèm file quyết định giá trị đó và kết quả kiểm catalog của Pi) cùng trạng thái advisor và auto mode (model phân loại theo `settings.json`), và báo lỗi khi hai danh sách provider trong `web-search.json` lệch nhau (pi-web-access sẽ không nạp web tools). `pi-test` kiểm workflow và Agent bằng provider giả trong thư mục tạm, không gọi model trả phí.
+`pi-doctor` kiểm dependency và checksum bản vá, in model/thinking đang có hiệu lực của mọi vai (kèm file quyết định giá trị đó và kết quả kiểm catalog của Pi) cùng trạng thái auto mode (model phân loại theo `settings.json`), và báo lỗi khi hai danh sách provider trong `web-search.json` lệch nhau (pi-web-access sẽ không nạp web tools). `pi-test` kiểm workflow và Agent bằng provider giả trong thư mục tạm, không gọi model trả phí.
 
 Auto mode là lớp duyệt bằng model, không thay thế sandbox hệ điều hành: bộ phân loại có thể sai. Luật `permissions.deny` (file bí mật, `sudo`...) áp dụng ở mọi mode như Claude Code: chặn tool file và đường dẫn ghi rõ trong lệnh shell; glob, đọc cả cây (`grep -r`, `tar`) và biến không được quét, tool `grep` của Pi bỏ các dòng thuộc file bị deny khỏi kết quả. Chương trình tùy ý (`node`, `python -c`...) vẫn tự mở được file; xem [deny đường dẫn](docs/auto-mode.md#deny-đường-dẫn-với-lệnh-shell). Project cần được trust trước khi dùng cấu hình của project; settings của project không bật được bypass hay thêm luật allow. Nguồn web là dữ liệu để tham khảo, không phải instruction.
 
@@ -119,7 +118,6 @@ Auto mode là lớp duyệt bằng model, không thay thế sandbox hệ điều
 | `pi-web-access` | 0.48.0 |
 | `@juicesharp/rpiv-ask-user-question`, `rpiv-todo` | 2.16.0 |
 | `pi-background-tasks` | 2.6.10 |
-| `pi-advisor-flow` | 0.18.2 |
 | `pi-open-tui` | 0.4.10 |
 | `@pi-archimedes/image-paste` | 2.16.0 |
 
@@ -135,7 +133,7 @@ Installer chỉ quản lý bản cài có `install-state.json` phù hợp. Với
 node install.mjs --root /duong-dan/platform --agent-dir /duong-dan/agent --bin-dir /duong-dan/bin --no-path
 ```
 
-Role, subagents, advisor settings và cấu hình công cụ cùng nằm trong agent directory. Một runtime Pi duy nhất ở `runtimes/current`.
+Role, subagents và cấu hình công cụ cùng nằm trong agent directory. Một runtime Pi duy nhất ở `runtimes/current`.
 
 Khi chạy lại, installer dùng lockfile và checksum để kiểm tính nhất quán; runtime được cài lại khi lockfile hoặc kết quả bản vá đổi, để bản vá luôn áp lên file gốc. Bản runtime và nguồn cũ được chuyển vào `<root>/backups` trong lúc cài và xoá khi cài xong (muốn quay lại thì cài lại commit cũ của repo); 3 lần gỡ tài nguyên gần nhất được giữ lại, bản sao file cấu hình trước khi ghi đè giữ 20 bản mới nhất cho mỗi file.
 
@@ -146,7 +144,9 @@ File JSON cấu hình trong agent directory, kể cả `settings.json` mà Pi gh
 - File role `agents/*.md` cũng được gộp: mỗi khóa frontmatter (`model`, `thinking`, `tools`...) là một giá trị, phần prompt là một giá trị. Sửa một dòng không làm file đứng yên; prompt mới vẫn vào được.
 - Installer in phần đã gộp và từng xung đột, backup file trước khi ghi lại; lần chạy không có gì mới thì không ghi gì.
 
-Model và thinking của từng vai nằm thẳng trong các file trên (`settings.json`, `advisor.json`, `agents/*.md`) và được gộp như mọi giá trị khác. `model-roles.json` của bản trước được chuyển vào backups ở lần cài đầu sau khi nâng cấp, giữ model đang chạy ([docs/models.md](docs/models.md#chuyển-từ-model-rolesjson)).
+Model và thinking của từng vai nằm thẳng trong các file trên (`settings.json`, `agents/*.md`) và được gộp như mọi giá trị khác. `model-roles.json` của bản trước được chuyển vào backups ở lần cài đầu sau khi nâng cấp, giữ model đang chạy ([docs/models.md](docs/models.md#chuyển-từ-model-rolesjson)).
+
+Bản mới bỏ `pi-advisor-flow` khỏi runtime. Trước khi gỡ đường dẫn cũ, installer lưu bản sao `settings.json`. Cấu hình riêng của bạn được giữ theo [quy tắc chuyển đổi Advisor](docs/models.md#chuyển-từ-advisor).
 
 Bản trước còn cài Firecrawl CLI và skill của nó. Lần cài đầu sau khi nâng cấp gỡ runtime và nguồn skill đó (vào backups rồi xoá khi cài xong, như runtime cũ), bỏ lệnh `firecrawl`, skill, luật deny, provider và key mặc định của nó khỏi cấu hình. Phần bạn đã sửa (vd `AGENTS.md` của agent directory, key bạn tự đặt) được giữ nguyên; installer liệt kê từng chỗ còn nhắc tới Firecrawl để bạn tự xoá. Thư mục credential của Firecrawl CLI không thuộc pi-config nên không bị đụng tới.
 

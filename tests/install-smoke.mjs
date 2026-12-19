@@ -38,20 +38,25 @@ assert.match(doctor.stderr,/parallel-mcp có trong searchRouting\.providers như
 // Installer không sinh models.json (message threads theo mặc định của Pi).
 assert.equal(fs.existsSync(path.join(agentDir,'models.json')),false);
 // Thiếu package trong runtime: doctor báo từng package bằng một dòng, không ném ENOENT.
-const advisorDir=path.join(root,'runtimes','current','node_modules','pi-advisor-flow'),advisorAside=`${advisorDir}.aside`;
-fs.renameSync(advisorDir,advisorAside);
+const advisorPath=path.join(agentDir,'advisor.json');
+assert.ok(!fs.existsSync(advisorPath));
+assert.ok(!fs.existsSync(path.join(root,'runtimes','current','node_modules','pi-advisor-flow')));
+const webDir=path.join(root,'runtimes','current','node_modules','pi-web-access'),webAside=`${webDir}.aside`;
+fs.renameSync(webDir,webAside);
 const missing=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
-fs.renameSync(advisorAside,advisorDir);
+fs.renameSync(webAside,webDir);
 assert.equal(missing.status,1,missing.stdout+missing.stderr);
-assert.match(missing.stderr,/^current\/pi-advisor-flow: chưa cài \(thiếu /mu);
+assert.match(missing.stderr,/^current\/pi-web-access: chưa cài \(thiếu /mu);
 assert.doesNotMatch(missing.stderr,/ENOENT|at file:/u);
 // Package người dùng thêm: npm:/git: do Pi tự cài khi mở phiên nên doctor không báo; đường dẫn không tồn tại thì báo.
 const userSettings=path.join(agentDir,'settings.json'),settingsBytes=fs.readFileSync(userSettings);
 const withPackages=readJson(userSettings);
+withPackages.permissions.defaultMode='bypass';
 withPackages.packages.push({source:'git:github.com/example/skills@v1.0.0',skills:['!skills/misc/**']},'npm:@example/pi-tools@1.0.0',path.join(temporary,'no-such-package'));
 writeJson(userSettings,withPackages);
 const userPackages=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
 fs.writeFileSync(userSettings,settingsBytes);
+assert.match(userPackages.stdout,/permissions.defaultMode: bypass/u);
 assert.equal(userPackages.status,1,userPackages.stdout+userPackages.stderr);
 assert.deepEqual(userPackages.stderr.split('\n').filter(line=>line.startsWith('Thiếu package')),[`Thiếu package: ${path.join(temporary,'no-such-package')}`]);
 // TypeScript chỉ dùng để kiểm kiểu, không thuộc runtime: cài manifests/typecheck (ghim bằng lockfile) vào thư mục tạm.
@@ -59,7 +64,7 @@ const typecheck=path.join(temporary,'typecheck');
 fs.cpSync(path.join(repo,'manifests','typecheck'),typecheck,{recursive:true});
 await run(process.execPath,[npmCli(),'ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:typecheck,timeout:npmTimeout()});
 const tsc=path.join(typecheck,'node_modules','typescript','bin','tsc');
-await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','claude-effort-wire','auto-mode-wire','rewind-session','rewind-hooks','subagent-markdown','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
+await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','claude-effort-wire','auto-mode-wire','rewind-session','rewind-hooks','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
 await run(process.execPath,[path.join(repo,'tests/config-integration.mjs'),root]);
 await run(process.execPath,[path.join(repo,'tests/agent-integration.mjs'),root]);
 // Cài lại gộp ba chiều file JSON cấu hình: base là mặc định lần cài trước, lưu riêng trong <root>/state/defaults.
@@ -67,6 +72,10 @@ const defaultsOf=file=>path.join(root,'state','defaults',`${sha256(file).slice(0
 const settingsPath=path.join(agentDir,'settings.json'),settingsBase=defaultsOf(settingsPath);
 assert.deepEqual(readJson(settingsBase),readJson(settingsPath));
 const settings=readJson(settingsPath),base=readJson(settingsBase);
+// Phiên bản cũ có Advisor trong runtime. Bộ lọc đã sửa phải được sao lưu, không giữ đường dẫn hỏng.
+const retiredPackage=path.join(root,'runtimes','current','node_modules','pi-advisor-flow');
+base.packages.push({source:retiredPackage,skills:[]});
+settings.packages.push({source:retiredPackage,skills:['one']});
 // Pi ghi lại settings.json khi người dùng đổi theme/model (không có newline cuối); người dùng thêm một luật deny.
 Object.assign(settings,{theme:'rose-pine-dawn',defaultProvider:'opencode-go',defaultModel:'glm-5.3'});
 settings.permissions.deny.push('Path(~/notes/private/**)');
@@ -91,6 +100,8 @@ writeJson(unused,{fixture:'managed resource'});prior.files[unused]=sha256(fs.rea
 // File cấu hình bản cũ ghi mà bản này không ghi nữa (pi-goal-x và role debugger đã gỡ): chưa sửa thì được lưu vào backups.
 const retiredConfig=path.join(agentDir,'pi-goal-x-settings.json'),retiredRole=path.join(agentDir,'agents','debugger.md');
 writeJson(retiredConfig,{maxAutonomousRuns:10,oracle:{enabled:true}});
+writeJson(advisorPath,{alwaysOn:true,advisor:'anthropic/claude-fable-5-1'});
+prior.files[advisorPath]=sha256(fs.readFileSync(advisorPath));
 fs.writeFileSync(retiredRole,fs.readFileSync(path.join(agentDir,'agents','worker.md'),'utf8').replace(/^name: worker$/mu,'name: debugger'));
 for(const file of [retiredConfig,retiredRole])prior.files[file]=sha256(fs.readFileSync(file));
 writeJson(statePath,prior);
@@ -107,6 +118,13 @@ function install(extra=[]){
 }
 const reinstall=install();
 const merged=readJson(settingsPath);
+assert.ok(!merged.packages.some(item=>(item.source??item)===retiredPackage));
+assert.doesNotMatch(reinstall,/xung đột: giữ .*pi-advisor-flow/u);
+assert.match(reinstall,/Đã bỏ đường dẫn pi-advisor-flow/u);
+const backups=path.join(root,'backups');
+assert.ok(fs.readdirSync(backups,{recursive:true}).some(name=>path.basename(name)==='settings.json'&&
+  readJson(path.join(backups,name)).packages.some(item=>item.source===retiredPackage&&item.skills.includes('one'))),
+  'giữ bộ lọc đã chỉnh trong backup trước khi gỡ package runtime');
 assert.deepEqual([merged.theme,merged.defaultProvider,merged.defaultModel],['rose-pine-dawn','opencode-go','glm-5.3']);
 assert.ok(merged.permissions.deny.includes('Path(~/notes/private/**)'));
 assert.ok(merged.permissions.deny.includes(gnupg),'luật deny mới của mặc định vào được file người dùng đã sửa');
@@ -126,7 +144,7 @@ assert.deepEqual([tui.thinkingPeek.lines,tui.cursorStyle],[2,'bar']);
 assert.ok(reinstall.includes('  - xung đột: giữ giá trị hiện có cho thinkingPeek.lines; mặc định mới là 0'),reinstall);
 assert.ok(fs.existsSync(defaultsOf(openTuiPath)));
 assert.equal(fs.existsSync(unused),false);
-for(const [file,archived] of [[retiredConfig,'pi-goal-x-settings.json'],[retiredRole,path.join('agents','debugger.md')]]){
+for(const [file,archived] of [[advisorPath,'advisor.json'],[retiredConfig,'pi-goal-x-settings.json'],[retiredRole,path.join('agents','debugger.md')]]){
   assert.equal(fs.existsSync(file),false,file);
   assert.ok(!Object.hasOwn(readJson(statePath).files,file),file);
   assert.ok(fs.readdirSync(path.join(root,'backups')).some(name=>name.startsWith('resources-')&&fs.existsSync(path.join(root,'backups',name,'4',archived))),`${archived} nằm trong backups`);
@@ -136,17 +154,15 @@ assert.deepEqual(fs.readFileSync(secret),secretBefore);
 await run(process.execPath,[path.join(repo,'tests/agent-integration.mjs'),root]);
 assert.deepEqual(fs.readFileSync(auth),authBefore);
 // Bản trước có model-roles.json (mặc định + ghi đè, /models): installer sinh file gốc và base từ ghi đè, checksum theo
-// base. Giả lập advisor.json và file role mang model chỉ Claude như vậy (advisor còn executorEffort); người dùng sửa dòng
+// base. Giả lập file role mang model chỉ Claude như vậy; người dùng sửa dòng
 // tools của worker. Cài lại chuyển model-roles.json vào backups và giữ model đang chạy.
 const modelRoles=await import(pathToFileURL(path.join(repo,'runtime','model-roles.mjs')).href);
 const claude={...modelRoles.loadModelDefaults(repo),researcher:{model:'anthropic/claude-sonnet-5-5',thinking:'max'},
-  worker:{model:'anthropic/claude-opus-5-5',thinking:'high'},reviewer:{model:'anthropic/claude-fable-5-1',thinking:'high'},
-  advisor:{model:'anthropic/claude-fable-5-1',thinking:'high'}};
+  worker:{model:'anthropic/claude-opus-5-5',thinking:'high'},reviewer:{model:'anthropic/claude-fable-5-1',thinking:'high'}};
 const legacyState=readJson(statePath);
-for(const [kind,name] of [['advisor','advisor.json'],...modelRoles.SUBAGENT_ROLES.map(role=>[role,path.join('agents',`${role}.md`)])]){
+for(const [kind,name] of modelRoles.SUBAGENT_ROLES.map(role=>[role,path.join('agents',`${role}.md`)])){
   const file=path.join(agentDir,name),baseFile=defaultsOf(file);
-  let base=modelRoles.rebaseModels(kind,fs.readFileSync(baseFile,'utf8'),claude);
-  if(kind==='advisor')base=`${JSON.stringify({...JSON.parse(base),executorEffort:'high'},null,2)}\n`;
+  const base=modelRoles.rebaseModels(kind,fs.readFileSync(baseFile,'utf8'),claude);
   fs.writeFileSync(baseFile,base);fs.writeFileSync(file,base);legacyState.files[file]=sha256(base);
 }
 writeJson(statePath,legacyState);
@@ -226,16 +242,29 @@ for(const [role,model,thinking] of [['worker','claude-opus-5-5','high'],['resear
   assert.match(frontmatter(role),new RegExp(`^model: anthropic/${model}\\nthinking: ${thinking}$`,'mu'),role);
 }
 assert.match(frontmatter('worker'),/^tools: "read, grep, find, ls, bash"$/mu);
-const advisorPath=path.join(agentDir,'advisor.json'),advisorNow=readJson(advisorPath);
-assert.deepEqual([advisorNow.executor,advisorNow.advisor,advisorNow.executorEffort],[undefined,'anthropic/claude-fable-5-1',undefined]);
+// Không ghi đè model đã chỉnh nếu cấu hình cũ còn executor khác. Kiểm cả trường hợp mất base.
+const lostBase=readJson(settingsPath);
+lostBase.packages.push(retiredPackage);
+writeJson(settingsPath,lostBase);
+fs.rmSync(settingsBase);
+const orphan={alwaysOn:true,executor:'anthropic/claude-sonnet-5-5',executorEffort:'low'};
+writeJson(advisorPath,orphan);
+const previousInstall=readJson(statePath);
+previousInstall.files[advisorPath]=sha256('old advisor defaults');
+writeJson(statePath,previousInstall);
+const withoutBase=install();
+assert.match(withoutBase,/Kiểm tra executor cũ/u);
+assert.deepEqual(readJson(advisorPath),orphan);
+assert.deepEqual(readJson(settingsPath).packages,lostBase.packages.slice(0,-1));
+assert.deepEqual([readJson(settingsPath).defaultProvider,readJson(settingsPath).defaultModel],['opencode-go','glm-5.3']);
 const doctorModels=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
 assert.equal(doctorModels.status,0,doctorModels.stdout+doctorModels.stderr);
-assert.match(doctorModels.stdout,/^model của các vai \(main đổi bằng \/model, researcher\/worker\/reviewer trong \/agents, advisor bằng \/advisor-models\)$/mu);
-// Không ghim executor: model của phiên chính theo settings.json.
+assert.match(doctorModels.stdout,/^model của các vai \(main đổi bằng \/model, researcher\/worker\/reviewer trong \/agents\)$/mu);
+// Model của phiên chính chỉ theo settings.json.
 const mainNow=readJson(path.join(agentDir,'settings.json'));
 assert.ok(doctorModels.stdout.includes(`\n  main: ${mainNow.defaultProvider}/${mainNow.defaultModel} (high) theo settings.json\n`),doctorModels.stdout);
 assert.match(doctorModels.stdout,/^ {2}reviewer: anthropic\/claude-fable-5-1 \(high\) theo agents\/reviewer\.md$/mu);
-assert.match(doctorModels.stdout,/^ {2}advisor: anthropic\/claude-fable-5-1 \(high\) theo advisor\.json$/mu);
+assert.doesNotMatch(doctorModels.stdout,/advisor/iu);
 assert.ok(!fs.existsSync(path.join(agentDir,'agents','debugger.md')));
 // Model sai tên trong file role (pi-subagents sẽ lặng lẽ dùng model của parent): pi-doctor báo lỗi kèm chỗ đổi.
 const workerText=fs.readFileSync(workerPath,'utf8');
@@ -244,12 +273,6 @@ const wrong=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor
 fs.writeFileSync(workerPath,workerText);
 assert.equal(wrong.status,1,wrong.stdout+wrong.stderr);
 assert.match(wrong.stderr,/^worker: không có model anthropic\/claude-opus-5-6 trong catalog của Pi \(theo agents\/worker\.md; đổi bằng \/agents\)/mu);
-// /advisor-models ghim Sonnet làm executor, /advisor-settings đổi số lượt: pi-doctor in model đang chạy của phiên chính.
-writeJson(advisorPath,{...readJson(advisorPath),executor:'anthropic/claude-sonnet-5-5',advisorMaxCallsPerSession:9});
-const switched=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
-assert.equal(switched.status,0,switched.stdout+switched.stderr);
-assert.match(switched.stdout,/^ {2}main: anthropic\/claude-sonnet-5-5 \(high\) theo advisor\.json$/mu);
-assert.match(switched.stdout,/tối đa 9 lần\/phiên/u);
 // Lần cài cuối không có gì mới: không ghi file cấu hình, base hay backup, không báo gộp.
 function snapshot(){
   const files={};
@@ -268,8 +291,7 @@ fs.writeFileSync(path.join(retiredSource,'skills','engineering','tdd','SKILL.md'
 writeJson(installState,{...readJson(installState),sources:{...readJson(installState).sources,'mattpocock-skills':'0'.repeat(64)}});
 const retiring=install();
 assert.match(retiring,/Nguồn mattpocock-skills không còn dùng: đã chuyển vào /u);
-// Cài lại giữ giá trị đổi qua /advisor-models và /advisor-settings (gộp ba chiều).
-assert.deepEqual([readJson(advisorPath).executor,readJson(advisorPath).advisorMaxCallsPerSession],['anthropic/claude-sonnet-5-5',9]);
+assert.deepEqual(readJson(advisorPath),orphan);
 assert.equal(fs.existsSync(retiredSource),false);
 assert.ok(!Object.hasOwn(readJson(installState).sources,'mattpocock-skills'));
 const beforeThird=snapshot();

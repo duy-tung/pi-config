@@ -4,17 +4,15 @@ Model và mức thinking của mỗi vai nằm thẳng trong file cấu hình m�
 
 | Vai | Dùng ở | Đổi bằng | File |
 |---|---|---|---|
-| `main` | Phiên chính (parent) | `/model` của Pi | `settings.json` (hoặc `executor` trong `advisor.json` khi ghim) |
+| `main` | Phiên chính (parent) | `/model` của Pi | `settings.json` |
 | `researcher`, `worker`, `reviewer` | Agent của pi-subagents | `/agents` → Agent types → chọn vai → **Model** / **Thinking** | dòng `model:`/`thinking:` trong `agents/<vai>.md` |
-| `advisor` | pi-advisor-flow | `/advisor-models` | `advisor`, `advisorEffort` trong `advisor.json` |
 
-- **Phiên chính.** `/model` của Pi đổi model cho phiên hiện tại; Ctrl+S trong `/model` (hoặc `/thinking`) lưu làm mặc định của phiên mới vào `settings.json`. Advisor luôn bật theo model và thinking của phiên, vì installer không ghi `executor` hay `executorEffort`. Khi `advisor.json` có `executor` (chọn trong `/advisor-models`, hoặc còn từ bản cài trước), advisor đặt model đó ở mỗi lần mở phiên; từ pi-advisor-flow 0.17.0, `/model` chỉ đổi model của phiên đang chạy, không ghi vào `executor` (trước đó nó tự ghi model mới vào đó); lúc đó `settings.json` không quyết định model chính, và `pi-doctor` báo main theo `advisor.json`. Mức thinking chọn trong `/advisor-models` lưu vào `executorEffort` và cũng được đặt lại mỗi lần mở phiên. Quay về theo phiên: `/advisor-models` → Executor → Current session model. Bản cài trước có `executor` bằng mặc định cũ (Opus 5.5): cài lại xoá nó; `executor` khác mặc định được giữ kèm báo xung đột.
+- **Phiên chính.** `/model` của Pi đổi model cho phiên hiện tại; Ctrl+S trong `/model` (hoặc `/thinking`) lưu làm mặc định của phiên mới vào `settings.json`.
 - **Subagent.** Bản vá của pi-subagents thêm hai mục vào menu của mỗi agent có file:
   - **Model:** ô tìm trên cả catalog; model đang dùng đứng đầu, rồi đến model của provider đã đăng nhập. Chọn xong thì chọn tiếp thinking trong các mức model đó hỗ trợ.
   - **Thinking:** chỉ đổi mức thinking.
 
   Mỗi lần chọn chỉ ghi lại hai dòng `model:`/`thinking:` của file, phần còn lại giữ nguyên, và có hiệu lực từ lần gọi `Agent` kế tiếp. Mục **Edit** vẫn mở cả file để sửa tay.
-- **Advisor.** `/advisor-models` của pi-advisor-flow chọn model advisor, fallback và (nếu muốn ghim) executor; có hiệu lực từ lần hỏi advisor kế tiếp.
 
 Model của bộ phân loại auto mode không phải một vai: đổi trong `/permissions` → Classifier → Change classifier model…, lưu vào `autoMode.model` và `autoMode.stage2Reasoning` của `settings.json` và áp ngay cho phiên. Mặc định là Claude Sonnet 5.5 / low. Xem [docs/auto-mode.md](auto-mode.md#cấu-hình).
 
@@ -28,30 +26,23 @@ Installer ghi mặc định trong `assets/configs/model-defaults.json` vào các
 | `researcher` | Claude Sonnet 5.5 / high |
 | `worker` | Claude Opus 5.5 / high |
 | `reviewer` | Claude Fable 5.1 / high |
-| `advisor` | Claude Fable 5.1 / high |
 
 `enabledModels` (danh sách của Ctrl+P) và `modelThinkingLevels` (mức thinking khi đổi sang một model) được suy ra từ các mặc định này, model của `main` đứng đầu. Đổi bằng `/scoped-models` của Pi.
 
 Cài lại gộp ba chiều các file đó:
-- Giá trị bạn đã đổi qua `/model`, `/agents` hay `/advisor-models` được giữ.
+- Giá trị bạn đã đổi qua `/model` hoặc `/agents` được giữ.
 - Vai bạn chưa đổi nhận mặc định mới.
 - Nếu bạn đã đổi một vai mà bản mới cũng đổi mặc định của vai đó, installer giữ giá trị của bạn và báo xung đột kèm mặc định mới.
 
-Mặc định chỉ cần đăng nhập Claude, kể cả model phân loại của auto mode (Sonnet 5.5). Reviewer và advisor dùng Fable 5.1, khác model với worker và phiên chính. Muốn một vai dùng GLM thì đăng nhập OpenCode Go rồi đổi vai như trên. Vai bạn đã đặt sang model của provider khác được giữ nguyên khi cài lại, với context của catalog Pi.
+Mặc định chỉ cần đăng nhập Claude, kể cả model phân loại của auto mode (Sonnet 5.5). Reviewer dùng Fable 5.1, khác model với worker và phiên chính. Muốn một vai dùng GLM thì đăng nhập OpenCode Go rồi đổi vai như trên. Vai bạn đã đặt sang model của provider khác được giữ nguyên khi cài lại, với context của catalog Pi.
 
-Advisor mặc định khác `main`, vì hỏi chính mình không thêm góc nhìn. Tuy vậy, chặn advisor trùng model (`advisorDisableSameModel`) vẫn được tắt trong `advisor.json`, vì fallback `advisorFallbackModel` (Opus 5.5, dùng khi request tới advisor lỗi) trùng model của phiên chính. Ảnh trong hội thoại được gửi kèm cho advisor khi model advisor nhận ảnh.
+## Chuyển từ Advisor
 
-## Advisor: gate và số lượt
+Khi nâng cấp, installer bỏ các mục trỏ vào package `pi-advisor-flow` của runtime, kể cả khi bạn đã sửa bộ lọc hoặc thiếu mặc định cũ. Bản sao của `settings.json` trước khi chuyển nằm trong `<root>/backups`. Package cài riêng được giữ nguyên.
 
-Gate là thời điểm system prompt dặn phiên chính gọi `ask_advisor`. Installer ghi mặc định vào `advisor.json`:
-- bật gate `failure`: sau hai lần thử giống nhau đều thất bại, hoặc hai bước liền không tiến triển;
-- bật gate `completion`: trước khi báo xong một việc không nhỏ;
-- tắt gate `plan`;
-- không giới hạn số lần gọi mỗi phiên.
+Nếu Advisor từng bật `alwaysOn` và ghim `executor`, installer chuyển model đó vào `settings.json` khi model chính vẫn theo mặc định cũ. Phiên mới ưu tiên `modelThinkingLevels` của model trước mức chung. Installer giữ mức đã tuỳ chỉnh, chỉ bổ sung model thiếu vào `enabledModels` nếu danh sách vẫn theo mặc định cũ. Nếu đã đổi danh sách, kiểm tra `/scoped-models` khi có cảnh báo. Khi model chính đã đổi hoặc không còn dữ liệu đối chiếu, installer giữ lựa chọn trong `settings.json` và báo để bạn kiểm tra bằng `/model`.
 
-Đổi bằng `/advisor-settings` của pi-advisor-flow. Cài lại giữ giá trị bạn đã đổi.
-
-Advisor không viết code: nó đọc hội thoại (lời gọi tool và kết quả) rồi trả ý kiến kèm rủi ro và cách kiểm chứng. Phiên chính quyết định áp dụng gì.
+File `advisor.json` mặc định chưa sửa được chuyển vào bản sao lưu tài nguyên. Nếu bạn đã tùy chỉnh file hoặc vẫn dùng package cài riêng, installer giữ lại. `pi-doctor` đọc model chính từ `settings.json` kể cả khi có file cũ. Nếu đã chỉnh `AGENTS.md`, hãy thay các hướng dẫn gọi `ask_advisor` bằng câu hỏi cụ thể cho reviewer.
 
 ## Kiểm tra
 

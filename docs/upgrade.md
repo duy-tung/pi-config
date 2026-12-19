@@ -46,6 +46,14 @@ node scripts/rehash-patches.mjs --write  # ghi phiên bản và checksum mới v
 
 `OK` là bản vá khớp như cũ; `NEW` là source đổi nhưng mọi neo `before` vẫn khớp đúng số lần, checksum mới được tính; `FAIL` là neo không còn khớp: đọc source mới, sửa `before`/`after` (hoặc file trong `assets/patches/`) rồi chạy lại. Bản vá upstream đã sửa thì xoá spec. `--modules <node_modules>` dùng một runtime có sẵn chưa vá.
 
+Khi nâng phiên bản giao diện, thử trên bản cài tạm đã bỏ từng bản vá tương ứng. Gỡ bản vá khi package gốc đáp ứng các điều kiện sau và vẫn qua smoke test.
+
+| Thành phần | Hành vi cần giữ | Kiểm thử |
+|---|---|---|
+| `pi-open-tui` · `footer.ts` | Quota hiện một lần cạnh model và mức thinking, kể cả khi nhúng vào editor. Trạng thái công cụ khác vẫn hiện riêng. | [quota-footer](../tests/quota-footer.test.mjs) |
+| `pi-subagents` · `src/index.ts` | Kết quả mở rộng của `Agent`, thông báo hoàn thành và `get_subagent_result` hiển thị Markdown. Bản thu gọn giữ văn bản gốc. | [subagent-markdown](../tests/subagent-markdown.test.mjs) và kiểm thông báo trong phiên tương tác |
+| `pi-subagents` · `agents-menu.ts` | Đổi model và mức thinking theo vai trong `/agents` mà vẫn giữ phần còn lại của file vai. | [agent-models](../tests/agent-models.test.mjs) |
+
 ## 5. Kiểm và tài liệu
 
 - `npm run check`, `npm test` (gồm `patched-typecheck`: bản vá không thêm lỗi kiểu), `npm run smoke` (cài thật với provider giả).

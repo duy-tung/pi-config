@@ -8,7 +8,7 @@ import {buildConfiguration} from '../lib/config.mjs';
 import {modelDefaults} from './install-fixture.mjs';
 
 const root = process.env.PI_CONFIG_TEST_ROOT;
-test('Pi: Opus 5.5/high 1M mặc định, advisor Fable trong catalog', {skip: !root}, async () => {
+test('Pi: Opus 5.5/high 1M mặc định, model và thinking của các vai có trong catalog', {skip: !root}, async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-models-'));
   const savedOffline = process.env.PI_OFFLINE;
   const savedFetch = globalThis.fetch;
@@ -56,11 +56,6 @@ test('Pi: Opus 5.5/high 1M mặc định, advisor Fable trong catalog', {skip: !
       assert.equal(session.model.id, 'claude-opus-5-5');
       assert.equal(session.thinkingLevel, 'high');
       session.dispose();
-      const advisorConfig = get('advisor.json');
-      const [advisorProvider, advisorId] = advisorConfig.advisor.split('/');
-      const advisorModel = runtime.getModel(advisorProvider, advisorId);
-      assert.deepEqual([advisorModel.provider, advisorModel.id], ['anthropic', 'claude-fable-5-1']);
-      assert.ok(getSupportedThinkingLevels(advisorModel).includes(advisorConfig.advisorEffort));
     }
   } finally {
     globalThis.fetch = savedFetch;

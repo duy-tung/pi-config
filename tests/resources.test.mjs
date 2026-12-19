@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {mergesConfig,reconcileResources} from '../lib/resources.mjs';
+import {mergesConfig,reconcileResources,retireAdvisor} from '../lib/resources.mjs';
 import {defaultsFile,reconcileConfigFile} from '../runtime/merge.mjs';
 import {writeJson,readJson,sha256} from '../lib/system.mjs';
 
@@ -209,7 +209,7 @@ test('only JSON files in the agent directory, and role files, are merged',t=>{
   assert.equal(mergesConfig(path.join(f.agentDir,'agents','nested','worker.md'),options),false);
   assert.equal(mergesConfig(path.join(f.agentDir,'AGENTS.md'),options),false);
   assert.equal(mergesConfig(path.join(f.root,'install-state.json'),options),false);
-  assert.equal(mergesConfig(path.join(f.root,'assets','configs','advisor.json'),options),false);
+  assert.equal(mergesConfig(path.join(f.root,'assets','configs','subagents.json'),options),false);
 });
 test('role files keep their own default copy; a model edit no longer freezes the prompt',t=>{
   const f=fixture(t),file=path.join(f.agentDir,'agents','worker.md');
@@ -227,4 +227,52 @@ test('role files keep their own default copy; a model edit no longer freezes the
   fs.writeFileSync(file,'Không còn frontmatter\n');
   assert.equal(reconcileConfigFile({root:f.root,file,content:role('opencode-go/glm-5.3','Prompt v3.'),recorded:merged.recorded}).preserved,'invalid');
   assert.equal(fs.readFileSync(file,'utf8'),'Không còn frontmatter\n');
+});
+
+test('gỡ đường dẫn runtime đã nghỉ kể cả khi thiếu base, giữ package tự cài và cấu hình riêng', t=>{
+  const f=fixture(t);
+  const source=path.join(f.root,'runtimes/current/node_modules/pi-advisor-flow');
+  const external=['npm:pi-advisor-flow@0.18.2',{source:'../custom/pi-advisor-flow',skills:['one']}];
+  const settings=owned(f,'agent/settings.json',{packages:[source,...external,{source,skills:['custom']}],
+    extensions:[path.join(source,'index.ts'),'../custom/pi-advisor-flow/index.ts'],
+    skills:[path.join(source,'skills'),'/my/skills'],theme:'custom'});
+  const advisor=owned(f,'agent/advisor.json',{alwaysOn:true,executor:'opencode-go/glm-5.3'});
+  const plan={file:settings,baseFile:defaultsFile(f.root,settings)};
+  retireAdvisor(f,plan);
+  assert.deepEqual(JSON.parse(plan.content),{packages:external,extensions:['../custom/pi-advisor-flow/index.ts'],skills:['/my/skills'],theme:'custom'});
+  assert.ok(f.wanted.has(advisor),'package độc lập có thể dùng advisor.json của bản cũ');
+});
+
+test('chỉ chuyển executor đang ghim nếu phiên chính chưa được tuỳ chỉnh và không dùng tư vấn ngoài', t=>{
+  const f=fixture(t);
+  const source=path.join(f.root,'runtimes/current/node_modules/pi-advisor-flow');
+  const prior={packages:[{source,skills:[]}],defaultProvider:'anthropic',defaultModel:'claude-opus-5-5',defaultThinkingLevel:'high'};
+  const file=owned(f,'agent/settings.json',prior),baseFile=defaultsFile(f.root,file);
+  writeJson(baseFile,prior);
+  const advisor=owned(f,'agent/advisor.json',{alwaysOn:true});
+  writeJson(advisor,{alwaysOn:true,executor:'opencode-go/glm-5.3',executorEffort:'max'});
+  const migrate=current=>{
+    writeJson(file,current);
+    const plan={file,baseFile,content:JSON.stringify({...current,packages:[]})};
+    retireAdvisor(f,plan);
+    return JSON.parse(plan.content);
+  };
+  const expected={...prior,packages:[],defaultProvider:'opencode-go',defaultModel:'glm-5.3',defaultThinkingLevel:'max'};
+  assert.deepEqual(migrate(prior),expected);
+  assert.deepEqual(migrate(expected),expected);
+  const edited={...prior,defaultModel:'claude-sonnet-5-5'};
+  assert.deepEqual(migrate(edited),{...edited,packages:[]});
+  const other='opencode-go/glm-5.3';
+  const stock={...prior,enabledModels:['anthropic/claude-opus-5-5'],modelThinkingLevels:{[other]:'high'}};
+  writeJson(baseFile,stock);
+  const pinned=migrate(stock);
+  assert.deepEqual(pinned.enabledModels,[...stock.enabledModels,other]);
+  assert.equal(pinned.modelThinkingLevels[other],'max');
+  const personal={...stock,enabledModels:['custom/model'],modelThinkingLevels:{[other]:'low'}};
+  const preserved=migrate(personal);
+  assert.deepEqual(preserved.enabledModels,personal.enabledModels);
+  assert.equal(preserved.modelThinkingLevels[other],'low');
+  assert.equal(preserved.defaultThinkingLevel,'high');
+  writeJson(advisor,{alwaysOn:false,executor:'opencode-go/glm-5.3'});
+  assert.deepEqual(migrate(prior),{...prior,packages:[]});
 });

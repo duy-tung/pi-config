@@ -27,19 +27,16 @@ function reinstall(f, defaults = modelDefaults) {
 }
 const frontmatter = (f, role) => fs.readFileSync(f.file(`agents/${role}.md`), 'utf8').split('\n---\n')[0];
 
-test('model đổi trong file gốc (/agents, /model, /advisor-models) được giữ khi cài lại; vai chưa đổi nhận mặc định mới', t => {
+test('model đổi trong file gốc (/agents, /model) được giữ khi cài lại; vai chưa đổi nhận mặc định mới', t => {
   const f = install(t);
   // /agents đổi model và thinking của worker; người dùng sửa tools của reviewer; /model + Ctrl+S lưu Sonnet vào
-  // settings.json; /advisor-models ghim executor và đổi model của advisor.
+  // settings.json.
   const worker = f.file('agents/worker.md'), reviewer = f.file('agents/reviewer.md');
   fs.writeFileSync(worker, fs.readFileSync(worker, 'utf8').replace(/^model: .*\nthinking: .*$/mu, 'model: opencode-go/glm-5.3\nthinking: max'));
   fs.writeFileSync(reviewer, fs.readFileSync(reviewer, 'utf8').replace(/^tools: .*$/mu, 'tools: "read, bash"'));
   const settings = readJson(f.file('settings.json'));
   Object.assign(settings, {defaultModel: 'claude-sonnet-5-5'});
   fs.writeFileSync(f.file('settings.json'), JSON.stringify(settings));
-  const advisor = readJson(f.file('advisor.json'));
-  Object.assign(advisor, {executor: 'anthropic/claude-sonnet-5-5', advisor: 'anthropic/claude-haiku-5-5'});
-  fs.writeFileSync(f.file('advisor.json'), JSON.stringify(advisor, null, 2));
   // Bản phát hành mới đổi model mặc định của worker, reviewer và researcher.
   const next = withRoles({
     worker: {model: 'anthropic/claude-opus-5-6'}, reviewer: {model: 'anthropic/claude-fable-5-2'}, researcher: {model: 'anthropic/claude-sonnet-5-6'},
@@ -52,7 +49,6 @@ test('model đổi trong file gốc (/agents, /model, /advisor-models) được 
   assert.match(frontmatter(f, 'reviewer'), /^model: anthropic\/claude-fable-5-2\nthinking: high\ntools: "read, bash"$/mu);
   assert.match(frontmatter(f, 'researcher'), /^model: anthropic\/claude-sonnet-5-6\nthinking: high$/mu);
   assert.equal(readJson(f.file('settings.json')).defaultModel, 'claude-sonnet-5-5');
-  assert.deepEqual([readJson(f.file('advisor.json')).executor, readJson(f.file('advisor.json')).advisor], ['anthropic/claude-sonnet-5-5', 'anthropic/claude-haiku-5-5']);
   // Cài lại lần nữa với cùng mặc định: không file, base hay checksum nào cần ghi.
   const state = f.state();
   for (const {path: file, content} of buildConfiguration({...f.options, modelDefaults: next})) {
@@ -63,17 +59,15 @@ test('model đổi trong file gốc (/agents, /model, /advisor-models) được 
 });
 
 test('chuyển đổi model-roles.json: ghi đè đang nằm trong file gốc được giữ ở lần cài này và các lần sau', t => {
-  // Bản trước: installer sinh file gốc và base từ mặc định + ghi đè (reviewer, advisor dùng Haiku 5.5; main xhigh) và ghi
+  // Bản trước: installer sinh file gốc và base từ mặc định + ghi đè (reviewer dùng Haiku 5.5; main xhigh) và ghi
   // checksum của base đó. Người dùng chưa sửa gì trong file gốc nên file gốc khớp checksum ("chưa sửa").
   const f = install(t);
-  const old = withRoles({reviewer: {model: 'anthropic/claude-haiku-5-5'}, advisor: {model: 'anthropic/claude-haiku-5-5'}, main: {thinking: 'xhigh'}});
-  const kinds = [['settings', 'settings.json'], ['advisor', 'advisor.json'], ...SUBAGENT_ROLES.map(role => [role, `agents/${role}.md`])];
+  const old = withRoles({reviewer: {model: 'anthropic/claude-haiku-5-5'}, main: {thinking: 'xhigh'}});
+  const kinds = [['settings', 'settings.json'], ...SUBAGENT_ROLES.map(role => [role, `agents/${role}.md`])];
   const state = f.state();
   for (const [kind, name] of kinds) {
     const file = f.file(name), baseFile = defaultsFile(f.root, file);
-    let text = rebaseModels(kind, fs.readFileSync(baseFile, 'utf8'), old);
-    // advisor.json của bản trước có executor (model mặc định của phiên chính) và executorEffort (thinking của phiên chính).
-    if (kind === 'advisor') text = `${JSON.stringify({...JSON.parse(text), executor: 'anthropic/claude-opus-5-5', executorEffort: 'xhigh'}, null, 2)}\n`;
+    const text = rebaseModels(kind, fs.readFileSync(baseFile, 'utf8'), old);
     for (const target of [file, baseFile]) writeAtomic(target, Buffer.from(text), 0o600);
     state.files[file] = sha256(text);
   }
@@ -97,8 +91,6 @@ test('chuyển đổi model-roles.json: ghi đè đang nằm trong file gốc đ
   const plans = reinstall(f);
   assert.match(frontmatter(f, 'reviewer'), /^model: anthropic\/claude-haiku-5-5\nthinking: high$/mu);
   assert.match(frontmatter(f, 'worker'), /^model: anthropic\/claude-opus-5-5\nthinking: high$/mu);
-  const advisor = readJson(f.file('advisor.json'));
-  assert.deepEqual([advisor.executor, advisor.advisor, advisor.executorEffort], [undefined, 'anthropic/claude-haiku-5-5', undefined]);
   const settings = readJson(f.file('settings.json'));
   assert.deepEqual([settings.defaultModel, settings.defaultThinkingLevel], ['claude-opus-5-5', 'xhigh']);
   assert.ok(settings.enabledModels.includes('anthropic/claude-haiku-5-5'), 'model người dùng đã chọn vẫn trong Ctrl+P');
@@ -106,7 +98,6 @@ test('chuyển đổi model-roles.json: ghi đè đang nằm trong file gốc đ
   // Lần cài sau: base là mặc định mới, ghi đè vẫn là giá trị người dùng đã chọn.
   reinstall(f);
   assert.match(frontmatter(f, 'reviewer'), /^model: anthropic\/claude-haiku-5-5$/mu);
-  assert.equal(readJson(f.file('advisor.json')).advisor, 'anthropic/claude-haiku-5-5');
 });
 
 test('model phân loại đổi trong /permissions: cài lại giữ giá trị của người dùng; mặc định mới khác thì báo xung đột', t => {
