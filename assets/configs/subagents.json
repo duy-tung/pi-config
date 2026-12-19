@@ -1,5 +1,6 @@
 {
   "maxConcurrent": 3,
+  "toolDescriptionMode": "compact",
   "maxConcurrentForeground": 2,
   "defaultMaxTurns": 30,
   "graceTurns": 2,

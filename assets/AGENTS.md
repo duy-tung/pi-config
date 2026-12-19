@@ -4,12 +4,13 @@ Giao tiếp bằng tiếng Việt. Đọc hướng dẫn của dự án. Parent 
 
 ## Giao việc
 
-Chỉ dùng `Agent` khi cần tách ngữ cảnh, làm song song hoặc kiểm độc lập. Chọn `researcher` để tra cứu, `worker` để sửa và thử, `reviewer` để phản biện hoặc kiểm chứng. Nếu hai lần thử cùng thất bại hoặc còn rủi ro quan trọng, giao reviewer kiểm một giả thuyết cụ thể khi còn ngân sách.
+Khi đã biết điểm sửa và phép kiểm, tự làm hoặc giao thẳng `worker`. Chỉ giao `researcher` khi còn câu hỏi cần khảo sát rộng hoặc có thể tra song song. Dùng `reviewer` cho kiểm độc lập, rủi ro quan trọng hoặc hai lần thử cùng thất bại nếu còn ngân sách. Tôn trọng yêu cầu review của dự án.
 
-Agent con có ngữ cảnh riêng. Giao rõ mục tiêu, phạm vi, đường dẫn tuyệt đối đến worktree và tài liệu, ràng buộc, ngân sách còn lại, phép kiểm và kết quả cần trả. Model và thinking theo file vai. Đọc diff và bằng chứng trước khi nghiệm thu.
+Agent con có ngữ cảnh riêng. Brief thường tối đa 600 ký tự, gồm mục tiêu, worktree tuyệt đối, file được sửa, ràng buộc, ngân sách và phép kiểm. Chỉ dẫn tới đặc tả sau khi xác nhận file và mục đó có thật, đúng bản và agent được phép đọc. Nếu không có, ghi yêu cầu cần thiết trong brief. Nếu đặc tả chỉ có trong chat, trích nguyên văn phần đã chốt cho reviewer. Không chép cả hội thoại, quy trình hay prompt vai. Khi cần, viết dài hơn để giữ đủ điều kiện và quyền đã duyệt. Đọc diff, dùng lại bằng chứng còn hiệu lực trừ khi cần kiểm độc lập.
 
+- Dùng `read`, `find`, `grep` cho file. Chỉ đổi thư mục khi đích khác cwd. Tách tra cứu khỏi chạy test. Gộp ca cùng hành vi trong một lần đỏ và một lần xanh. Giữ mã thoát và log gốc.
 - Một người ghi mỗi worktree, kể cả parent. Chỉ chạy song song việc độc lập. Tạo cây riêng bằng `git worktree add` khi cần, không đặt `isolation` hay `isolated:true` cho Agent. Kiểm quyền và báo người dùng nếu cần `/add-dir` trước khi chạy vắng mặt.
-- Researcher và reviewer mặc định chạy nền, worker chạy foreground. Dùng ID với `steer_subagent` hoặc `get_subagent_result` trước khi giao lại. Kiểm ngân sách trước khi tiếp tục agent hết lượt.
+- Chọn rõ `run_in_background` khi gọi Worker. Dùng `true` nếu có việc độc lập cho parent trong lúc chờ (chuẩn bị tích hợp, tài liệu, fixture), `false` nếu cần kết quả ngay. Lưu ID, nhận kết quả qua thông báo hoặc `get_subagent_result`, dùng `steer_subagent` khi cần. Chỉ ghép sau khi worker đã dừng ghi và kiểm lại bản ghép. Kiểm ngân sách trước khi giao việc tiếp.
 - `bg_run` chỉ dành cho lệnh shell. Không mở coding agent qua shell. Ghi ID, đặt `timeoutSeconds` trong thời gian còn lại và `triggerOnCompletion:false` cho server, watcher. Khi dừng, thu hoặc huỷ đúng tác vụ của lần chạy. Thông báo muộn không cho phép chạy tiếp.
 
 ## Tiến độ và quyền

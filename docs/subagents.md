@@ -19,7 +19,11 @@ Mọi model dùng context của catalog Pi. File role nằm trong `agents/` củ
 @reviewer Review diff, nêu lỗi có bằng chứng và mức nghiêm trọng.
 ```
 
-Parent có thể gọi `Agent` với `subagent_type` tương ứng. Mỗi prompt giao việc cần mục tiêu, phạm vi file, ràng buộc và tiêu chí nghiệm thu. Researcher chuyển quyết định kiến trúc hoặc yêu cầu chưa rõ về parent.
+Khi đã có điểm sửa và phép kiểm, parent có thể tự làm hoặc giao thẳng worker. Chỉ cần researcher cho câu hỏi còn mở cần khảo sát rộng hoặc có thể tra song song. Giữ bước reviewer độc lập khi rủi ro hoặc quy định dự án yêu cầu.
+
+Mỗi lần gọi `Agent`, chọn `subagent_type` và viết brief ngắn, thường trong 600 ký tự. Nếu agent không đọc được tài liệu gốc, ghi đủ chi tiết cần thiết dù dài hơn. Nêu mục tiêu, phạm vi, ràng buộc, ngân sách và phép kiểm. Kiểm tra file và mục tham chiếu tồn tại, đọc được từ worktree đích. Bộ cài dùng `toolDescriptionMode: "compact"` để rút gọn mô tả của tool `Agent`. Mốc 600 ký tự là hướng dẫn viết, không cắt prompt. Parent kiểm diff và dùng lại kết quả nếu đúng đầu vào, môi trường và trạng thái cuối. Nếu cần kiểm chứng độc lập, reviewer vẫn tự chạy phép kiểm.
+
+Ưu tiên `find`, `grep`, `read` để lấy phần hướng dẫn còn thiếu. Dùng lệnh đơn giản như `git diff --check` và đọc mã thoát trực tiếp. Vòng lặp shell dùng biến và lệnh thực thi code như `node --test` cần bộ phân loại trong auto mode.
 
 Model/thinking ghim trong file role được ưu tiên hơn tham số tool. Model trong file role không dùng được thì pi-subagents lặng lẽ chạy role đó bằng model của parent; `pi-doctor` kiểm model trong catalog của Pi để bắt lỗi này, và danh sách Agent types của `/agents` đánh dấu `(unavailable, fallback: inherit)`. Chọn role theo công việc và kiểm model thực trong kết quả khi tùy chỉnh cấu hình.
 
@@ -33,7 +37,17 @@ Role dùng `inherit_context:false`, `prompt_mode:replace`, `isolated:false` và 
 
 Mỗi lần chạy hoặc resume, `max_turns` của role (researcher 20, worker 50, reviewer 25) được ưu tiên hơn tham số tool. Mặc định dự phòng là 30 khi cả hai không đặt. Đến ngưỡng, agent được nhắc kết thúc. Sau thêm `graceTurns: 2` lượt, runtime dừng agent. Kết quả bị ngắt cần được kiểm lại. Mỗi lần resume có bộ đếm mới. Parent phải tính cả lần thử trước vào ngân sách công việc. Dừng agent bằng `/agents` → chọn agent → `x` hai lần.
 
-`backgroundByDefault:true`: researcher và reviewer chạy nền, lời gọi `Agent` trả ID ngay, thông báo completion mở lượt mới cho parent kèm trích đoạn kết quả; `get_subagent_result` lấy toàn văn. Agent xong được báo ở ranh giới kế tiếp của parent, không chờ các agent khác; các agent xong trong lúc parent đang chạy tool tới cùng một tin trước lần gọi model kế tiếp. Worker ghim `run_in_background: false` nên luôn chạy foreground và trả kết quả ngay trong tool call; parent không đổi được. Khi giao việc mới, tối đa 3 agent nền (`maxConcurrent`) và 2 foreground (`maxConcurrentForeground`), vượt giới hạn thì xếp hàng. Resume foreground có thể nằm ngoài hàng đợi. Parent chỉ giao một người ghi mỗi worktree, kể cả khi chuyển một agent sang chạy nền. Giới hạn chỉ quyết định bao nhiêu agent chạy cùng lúc, không giảm tổng token. Nhiều lời gọi `Agent` foreground trong cùng một lượt chạy song song; các phiên Pi quản lý pool riêng.
+Parent chọn cách chạy ngay khi gọi `Agent`, kể cả với worker. Các vai của bộ cài không ghim `run_in_background`. Nếu file vai cá nhân hoặc của project ghim trường này, giá trị đó vẫn thắng tham số tool.
+
+| Tham số khi giao việc mới | Kết quả |
+|---|---|
+| `run_in_background: false` | Foreground. Parent chờ kết quả trả trực tiếp trong lời gọi. Dùng khi bước kế cần kết quả này. |
+| `run_in_background: true` | Chạy nền. Parent nhận ID và có thể làm phần độc lập, ví dụ chuẩn bị tích hợp. Khi agent xong, thông báo kèm trích đoạn đánh thức parent. Dùng `get_subagent_result` theo ID nếu cần toàn văn. |
+| Bỏ trống | Theo `backgroundByDefault` (mặc định của pi-subagents là `true`). Chọn rõ `false` khi cần chờ. |
+
+Mỗi phiên có hai hàng đợi riêng, tối đa 3 agent nền và 2 foreground khi giao việc mới. Resume foreground có thể nằm ngoài hàng đợi. Nhiều lời gọi foreground cùng lượt có thể chạy song song với nhau nhưng parent vẫn chờ. Thông báo nền đến ở ranh giới lượt và có thể gộp nhiều kết quả.
+
+Mỗi worktree chỉ có một người ghi, kể cả parent. Muốn ghi song song, bố trí worktree riêng cho mỗi phần độc lập, xác nhận quyền, giao đúng đường dẫn tuyệt đối và kiểm kết quả sau khi ghép. Worker nền không tự có worktree riêng. Đừng bật `isolated: true` hoặc yêu cầu `isolation: "worktree"` của tool. Dùng checkpoint Git cho phần việc nền vì [Rewind](rewind.md) không theo dõi đầy đủ.
 
 pi-subagents từ 0.26.0 kèm skill `workflow-authoring` (tài liệu viết script cho `SubagentWorkflow`). pi-config tắt workflow (`workflowsEnabled: false`) nên không nạp skill này: mục `packages` của pi-subagents trong `settings.json` có `skills: []`. Từ 0.26.1, agent được resume giữ model và thinking của lần chạy trước; đổi trong `/agents` → Model/Thinking có hiệu lực ở lần chạy mới.
 
@@ -41,7 +55,7 @@ Researcher nạp `pi-web-access`. Package này khai extension là thư mục `./
 
 ## Quyền và nghiệm thu
 
-Researcher và reviewer không có write/edit; shell của chúng dành cho lệnh đọc, chạy test và thu bằng chứng, và vẫn qua cổng permission. Worker dùng shell, write và edit qua cổng permission; chỉ commit khi brief cho phép rõ. Child dùng mode (manual/auto/bypass) của phiên gốc; bộ phân loại của child lấy tin nhắn của người dùng ở phiên gốc làm ý định, coi task do parent viết là không phải lời người dùng. Khi cần hỏi (luật ask, chạm giới hạn chặn, câu hỏi của manual mode), câu hỏi hiện ở UI của phiên gốc. Trong auto và manual mode, `Agent` với `isolated:true` hoặc danh sách extension thiếu `pi-auto-mode` bị chặn vì child sẽ chạy không có cổng.
+Researcher và reviewer không có write/edit; shell của chúng dành cho lệnh đọc, chạy test và thu bằng chứng, và vẫn qua cổng permission. Worker dùng shell, write và edit qua cổng permission; chỉ commit khi brief cho phép rõ. Child dùng mode (manual/accept edits/auto/bypass) của phiên gốc; bộ phân loại của child lấy tin nhắn của người dùng ở phiên gốc làm ý định, coi task do parent viết là không phải lời người dùng. Khi cần hỏi (luật ask, chạm giới hạn chặn, câu hỏi của manual mode), câu hỏi hiện ở UI của phiên gốc. Trong mọi mode trừ bypass, `Agent` với `isolated:true` hoặc danh sách extension thiếu `pi-auto-mode` bị chặn vì child sẽ chạy không có cổng.
 
 Parent cần tránh giao trùng việc hoặc để nhiều writer sửa chồng file. Dùng ID của agent đang chạy để lấy kết quả hay điều chỉnh; parent kiểm evidence và test trước khi kết luận.
 
@@ -51,4 +65,4 @@ Project có thể override role. Với `scopeModels:true`, lựa chọn ngoài s
 
 ## Kiểm thử
 
-`pi-test` hoặc `tests/agent-integration.mjs <root>` dùng provider giả và chặn mạng để kiểm model/effort thực, context, quyền, web tools của researcher, shell chỉ đọc của researcher, reviewer không ghi được file, hàng đợi, giới hạn lượt khi tạo và resume agent, role không tồn tại và completion. Các test request payload kiểm provider OpenCode Go trên SDK đã ghim. Nghiệm thu chất lượng model trên công việc thật là bước riêng với ngân sách cụ thể.
+`pi-test` hoặc `tests/agent-integration.mjs <root>` dùng provider giả và chặn mạng để kiểm model/effort thực, context, quyền, web tools của researcher, shell chỉ đọc của researcher, reviewer không ghi được file, worker trả kết quả trực tiếp hoặc chạy nền có kiểm quyền, hàng đợi, giới hạn lượt khi tạo và resume agent, role không tồn tại và completion. Các test request payload kiểm provider OpenCode Go trên SDK đã ghim. Nghiệm thu chất lượng model trên công việc thật là bước riêng với ngân sách cụ thể.

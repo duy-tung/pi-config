@@ -95,6 +95,13 @@ fs.writeFileSync(settingsPath,JSON.stringify(settings,null,2));writeJson(setting
 const openTuiPath=path.join(agentDir,'open-tui.json');fs.rmSync(defaultsOf(openTuiPath));
 const openTui=readJson(openTuiPath);openTui.thinkingPeek.lines=2;delete openTui.cursorStyle;writeJson(openTuiPath,openTui);
 const statePath=path.join(root,'install-state.json'),prior=readJson(statePath);
+// Bản cũ ghim worker foreground. Khi nâng cấp phải gỡ ghim cả khi người dùng
+// chỉnh prompt riêng, còn giữ chính xác tùy chỉnh đó.
+const upgradedWorker=path.join(agentDir,'agents','worker.md');
+const pinnedWorker=fs.readFileSync(upgradedWorker,'utf8').replace('max_turns: 50','run_in_background: false\nmax_turns: 50');
+fs.writeFileSync(defaultsOf(upgradedWorker),pinnedWorker);
+fs.writeFileSync(upgradedWorker,pinnedWorker+'\nLocal worker note.\n');
+prior.files[upgradedWorker]=sha256(pinnedWorker);
 const unused=path.join(root,'assets/unused-resource.json');
 writeJson(unused,{fixture:'managed resource'});prior.files[unused]=sha256(fs.readFileSync(unused));
 // File cấu hình bản cũ ghi mà bản này không ghi nữa (pi-goal-x và role debugger đã gỡ): chưa sửa thì được lưu vào backups.
@@ -118,6 +125,9 @@ function install(extra=[]){
 }
 const reinstall=install();
 const merged=readJson(settingsPath);
+const unpinned=fs.readFileSync(upgradedWorker,'utf8');
+assert.doesNotMatch(unpinned,/^run_in_background:/mu);
+assert.ok(unpinned.endsWith('Local worker note.\n'));
 assert.ok(!merged.packages.some(item=>(item.source??item)===retiredPackage));
 assert.doesNotMatch(reinstall,/xung đột: giữ .*pi-advisor-flow/u);
 assert.match(reinstall,/Đã bỏ đường dẫn pi-advisor-flow/u);

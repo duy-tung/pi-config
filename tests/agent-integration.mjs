@@ -50,7 +50,11 @@ for (const name of modelRoles.SUBAGENT_ROLES) {
   const role = fs.readFileSync(path.join(configuration.agentDir, "agents", `${name}.md`), "utf8");
   const fixtureRole = modelRoles.splitRole(modelRoles.setRoleModel(role, defaults.subagents[name]));
   const bundled = fs.readFileSync(path.join(installRoot, "assets", "roles", `${name}.md`), "utf8");
-  fixtureRole.fields.max_turns = modelRoles.splitRole(bundled).fields.max_turns;
+  const {fields} = modelRoles.splitRole(bundled);
+  fixtureRole.fields.max_turns = fields.max_turns;
+  // A personal pin would override both explicit and omitted foreground/background arguments.
+  if (fields.run_in_background === undefined) delete fixtureRole.fields.run_in_background;
+  else fixtureRole.fields.run_in_background = fields.run_in_background;
   fs.writeFileSync(path.join(agentDir, "agents", `${name}.md`), modelRoles.joinRole(fixtureRole));
 }
 const settings = readJson(path.join(agentDir, "settings.json"));
@@ -176,6 +180,11 @@ async function check(name,fn) {
 await check('native delegation tools and three task roles are available',async()=>{
   const names=session.getAllTools().map(tool=>tool.name);
   assert.ok(names.includes('Agent'));
+  const agentTool=session.extensionRunner.getToolDefinition('Agent');
+  assert.ok(agentTool.description.includes('run_in_background'));
+  for(const role of modelRoles.SUBAGENT_ROLES)assert.ok(agentTool.description.includes(role),role);
+  assert.match(agentTool.description,/verify/i);
+  assert.doesNotMatch(agentTool.description,/## Writing the prompt/u,'compact mode omits the long briefing guide');
   for(const name of ['get_subagent_result','steer_subagent'])assert.ok(names.includes(name));
   assert.deepEqual(fs.readdirSync(path.join(agentDir,'agents')).sort(),['researcher.md','reviewer.md','worker.md']);
 });
@@ -275,7 +284,8 @@ await check('unknown role is rejected without spawning a child',async()=>{
   assert.ok(!JSON.stringify(out).includes('CHILD_OK'));
 });
 await check('foreground completion returns inline without another parent generation',async()=>{
-  const out=await run('completion',invocation('completion',{subagent_type:'worker'}));
+  const out=await run('completion',invocation('completion',{subagent_type:'worker',run_in_background:false}));
+  assert.equal(out[0]?.details?.status,'completed');
   assert.equal(out[0]?.isError,false,JSON.stringify(out));assert.match(JSON.stringify(out),/CHILD_OK/);
   await delay(200);
   assert.equal(control.seen.filter(x=>x.key==='parent_completion').length,2);
@@ -375,6 +385,30 @@ await check('manual mode asks like Claude Code: edits ask, No with a message, re
   assert.equal(prompts.filter(p=>p.kind==='select').at(-1).title,'Permissions · ⏵⏵ accept edits on');
   await permissions(/^Mode: /u,/^⏵⏵ auto mode on$/u);
 });
+async function waitForBackground(before,count){
+  const deadline=Date.now()+15000;
+  while(true){
+    const messages=session.messages.slice(before);
+    // Pi batches completions delivered at the same turn boundary.
+    const finished=messages.filter(m=>m.customType==='subagent-notification')
+      .flatMap(m=>[m.details,...(m.details.others??[])]).filter(d=>d.status==='completed');
+    if(new Set(finished.map(d=>d.id)).size===count&&!session.isStreaming&&!session.pendingMessageCount)return finished;
+    assert.ok(Date.now()<deadline,'queued work failed to complete');
+    await delay(50);
+  }
+}
+await check('background worker returns an ID, respects permission and reports completion',async()=>{
+  const before=session.messages.length;
+  const out=await run('async-worker',invocation('async-worker',{subagent_type:'worker',run_in_background:true}),
+    [[tool('read',{path:'.env'})],[tool('write',{path:'async.txt',content:'ASYNC_OK'})],final('ASYNC_DONE')]);
+  assert.equal(out[0]?.details?.status,'background');
+  const [done]=await waitForBackground(before,1);
+  assert.equal(done.id,out[0].details.agentId);
+  assert.equal(fs.readFileSync(path.join(cwd,'async.txt'),'utf8'),'ASYNC_OK');
+  const messages=control.seen.filter(x=>x.key==='child_async-worker').at(-1).messages;
+  assert.ok(messages.some(m=>m.role==='toolResult'&&m.toolName==='read'&&m.isError));
+  assert.ok(!JSON.stringify(messages).includes('must-not-be-read'));
+});
 await check('fourth background agent queues until a slot is released',async()=>{
   const ids=['queue1','queue2','queue3','queue4'];
   const hold=Promise.withResolvers();
@@ -388,16 +422,7 @@ await check('fourth background agent queues until a slot is released',async()=>{
   } finally {
     hold.resolve();
   }
-  const deadline=Date.now()+15000;
-  while(true){
-    const messages=session.messages.slice(before);
-    // Pi batches completions delivered at the same turn boundary.
-    const finished=messages.filter(m=>m.customType==='subagent-notification')
-      .flatMap(m=>[m.details,...(m.details.others??[])]).filter(d=>d.status==='completed');
-    if(new Set(finished.map(d=>d.id)).size===4&&!session.isStreaming&&!session.pendingMessageCount)break;
-    assert.ok(Date.now()<deadline,'queued work failed to complete');
-    await delay(50);
-  }
+  await waitForBackground(before,4);
   assert.ok(ids.every(id=>control.seen.some(x=>x.key==='child_'+id)));
 });
 await session.extensionRunner.emit({type:'session_shutdown',reason:'quit'});session.dispose();

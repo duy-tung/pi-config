@@ -33,7 +33,7 @@ test("bộ phân loại qua Claude OAuth: effort thấp nhất ở giai đoạn 
   }));
   const saved = { fetch: globalThis.fetch, agentDir: process.env.PI_CODING_AGENT_DIR };
   const bodies = [];
-  const answers = ["<block>yes</block>", "<block>no</block>"];
+  const answers = ["<block>yes</block>", "<block>no</block>", "<block>no</block>"];
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname !== "api.anthropic.com" || url.pathname !== "/v1/messages") return new Response("unexpected fixture request", { status: 599 });
@@ -65,11 +65,20 @@ test("bộ phân loại qua Claude OAuth: effort thấp nhất ở giai đoạn 
       assert.equal(body.thinking.type, "adaptive", stage);
       assert.deepEqual(body.messages.at(-1).output_config, { effort: "low" }, stage);
       const user = userOf(body);
-      assert.deepEqual(user.content.map((part) => part.text.slice(0, 7)), ["<user_i", "<transc", `Stage ${index + 1}`], stage);
-      assert.deepEqual(user.content.map((part) => !!part.cache_control), [false, true, false], stage);
+      assert.deepEqual(user.content.map((part) => part.text.slice(0, 7)), ["<user_i", "<transc", '{"bash"', `Stage ${index + 1}`], stage);
+      assert.deepEqual(user.content.map((part) => !!part.cache_control), [false, true, true, false], stage);
+      assert.equal(user.content.slice(1,-1).map(part => part.text).join(""), blocks[1]);
     }
+    const next = [blocks[0], blocks[1].replace("git push --force", "git status")];
+    assert.deepEqual(await classify({ systemPrompt: "SYSTEM", blocks: next, complete, timeoutMs: 30_000 }), { kind: "allow", stage: 1 });
+    assert.equal(bodies.length, 3);
+    const changed = userOf(bodies[2]).content;
+    assert.deepEqual(changed[0], userOf(bodies[0]).content[0], "Tiền tố giữ nguyên khi hành động đổi");
+    assert.deepEqual(changed[1],userOf(bodies[0]).content[1]);
+    assert.equal(changed.slice(1,-1).map(part => part.text).join(""), next[1]);
+    assert.ok(changed[1].cache_control);
     assert.equal(bodies[0].max_tokens, 1024);
-    const prefix = (body) => JSON.stringify({ system: body.system, user: userOf(body).content.slice(0, 2) });
+    const prefix = (body) => JSON.stringify({ system: body.system, user: userOf(body).content.slice(0, -1) });
     assert.equal(prefix(bodies[0]), prefix(bodies[1]), "Hai giai đoạn giống nhau tới hết khối có dấu cache");
   } finally {
     globalThis.fetch = saved.fetch;

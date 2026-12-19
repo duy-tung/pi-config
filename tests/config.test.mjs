@@ -68,9 +68,8 @@ for (const platform of ["darwin", "linux", "win32"]) {
         assert.equal(field("inherit_context"), "false");
         assert.equal(field("isolated"), "false");
         assert.equal(Number(field("max_turns")), { researcher: 20, worker: 50, reviewer: 25 }[role], role);
-        // Worker ghi file: chạy foreground.
-        const foreground = role === "worker";
-        assert.equal(field("run_in_background"), foreground ? "false" : undefined, role);
+        // Để parent chọn theo phụ thuộc. File role thắng tham số Agent nếu ghim trường này.
+        assert.equal(field("run_in_background"), undefined, role);
         assert.equal(JSON.parse(field("extensions")).includes("pi-usage"), false, role);
         assert.equal(JSON.parse(field("extensions")).includes("pi-web-access"), role === "researcher", role);
       }
