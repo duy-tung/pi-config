@@ -19,9 +19,9 @@ Mọi model dùng context của catalog Pi. File role nằm trong `agents/` củ
 @reviewer Review diff, nêu lỗi có bằng chứng và mức nghiêm trọng.
 ```
 
-Khi đã có điểm sửa và phép kiểm, parent có thể tự làm hoặc giao thẳng worker. Chỉ cần researcher cho câu hỏi còn mở cần khảo sát rộng hoặc có thể tra song song. Giữ bước reviewer độc lập khi rủi ro hoặc quy định dự án yêu cầu.
+Mặc định parent tự làm, kiểm thử và rà diff. Một tính năng ít rủi ro có thể gồm nhiều file mà vẫn chỉ cần một người làm. Chỉ tách phần triển khai lớn khi giao diện và phép kiểm đã rõ, có thể chạy độc lập và tiết kiệm đủ thời gian sau khi tính cả bàn giao và ghép. Dùng researcher cho câu hỏi lớn còn mở. Giao reviewer kiểm rủi ro cụ thể hoặc thực hiện review bắt buộc. Ưu tiên yêu cầu của người dùng, quy định dự án và hợp đồng chạy vắng mặt.
 
-Mỗi lần gọi `Agent`, chọn `subagent_type` và viết brief ngắn, thường trong 600 ký tự. Nếu agent không đọc được tài liệu gốc, ghi đủ chi tiết cần thiết dù dài hơn. Nêu mục tiêu, phạm vi, ràng buộc, ngân sách và phép kiểm. Kiểm tra file và mục tham chiếu tồn tại, đọc được từ worktree đích. Bộ cài dùng `toolDescriptionMode: "compact"` để rút gọn mô tả của tool `Agent`. Mốc 600 ký tự là hướng dẫn viết, không cắt prompt. Parent kiểm diff và dùng lại kết quả nếu đúng đầu vào, môi trường và trạng thái cuối. Nếu cần kiểm chứng độc lập, reviewer vẫn tự chạy phép kiểm.
+Kiểm tra giới hạn chia sẻ mã nguồn và nội dung chat của dự án trước khi giao việc, nhất là khi các vai dùng nhà cung cấp khác nhau. Mỗi lần gọi `Agent`, chọn `subagent_type` và viết brief ngắn, thường trong 600 ký tự. Nếu agent không đọc được tài liệu gốc, ghi đủ chi tiết cần thiết dù dài hơn. Nêu mục tiêu, phạm vi, ràng buộc, ngân sách và phép kiểm. Kiểm tra file và mục tham chiếu tồn tại, đọc được từ worktree đích. Bộ cài dùng `toolDescriptionMode: "compact"` để rút gọn mô tả của tool `Agent`. Mốc 600 ký tự là hướng dẫn viết, không cắt prompt. Parent kiểm diff và dùng lại kết quả nếu đúng đầu vào, môi trường và trạng thái cuối. Nếu cần kiểm chứng độc lập, reviewer vẫn tự chạy phép kiểm.
 
 Ưu tiên `find`, `grep`, `read` để lấy phần hướng dẫn còn thiếu. Dùng lệnh đơn giản như `git diff --check` và đọc mã thoát trực tiếp. Vòng lặp shell dùng biến và lệnh thực thi code như `node --test` cần bộ phân loại trong auto mode.
 
