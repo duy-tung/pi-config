@@ -1,6 +1,6 @@
 # Agent theo công việc
 
-Pi dùng tool `Agent` của `@tintinweb/pi-subagents` 0.26.3. Parent Claude Opus 5.5/high phân tích yêu cầu, chốt thiết kế, chia việc và nghiệm thu.
+Pi dùng tool `Agent` của `@tintinweb/pi-subagents` 0.27.0. Parent Claude Opus 5.5/high phân tích yêu cầu, chốt thiết kế, chia việc và nghiệm thu.
 
 | Role | Model/effort (mặc định) | Quyền và trách nhiệm |
 |---|---|---|
@@ -34,6 +34,8 @@ Gõ `@role nội dung` ở prompt để giao việc thẳng cho role; agent đan
 ## Context và thực thi
 
 Role dùng `inherit_context:false`, `prompt_mode:replace`, `isolated:false` và `persist_session:true`. Worker nhận prompt riêng; auth và cổng permission `pi-auto-mode` được giữ (role liệt kê `pi-auto-mode` trong `extensions`).
+
+Từ 0.27.0, mặc định phiên con mới được lưu dưới thư mục mang ID của phiên cha. `/resume` và `pi --continue` ưu tiên phiên chính. Phiên con cũ giữ nguyên vị trí. Sau khi nạp lại, kiểm trạng thái agent theo ID hoặc tên trước khi giao tiếp. Pi có thể nhắc về tác vụ bị gián đoạn ở lượt sau. Thông báo này không tự khởi chạy lại công việc hoặc gia hạn hợp đồng.
 
 Mỗi lần chạy hoặc resume, `max_turns` của role (researcher 20, worker 50, reviewer 25) được ưu tiên hơn tham số tool. Mặc định dự phòng là 30 khi cả hai không đặt. Đến ngưỡng, agent được nhắc kết thúc. Sau thêm `graceTurns: 2` lượt, runtime dừng agent. Kết quả bị ngắt cần được kiểm lại. Mỗi lần resume có bộ đếm mới. Parent phải tính cả lần thử trước vào ngân sách công việc. Dừng agent bằng `/agents` → chọn agent → `x` hai lần.
 

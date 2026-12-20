@@ -43,6 +43,13 @@ for (const name of ["researcher", "worker", "reviewer"]) {
 }
 const credentialFile = path.join(agentDir, 'auth.json');
 const settings = readJson(path.join(agentDir, "settings.json"));
+// Chỉ nạp package của bộ cài trong provider giả, giữ nguyên cấu hình thật.
+const approvedModules = path.join(installRoot,"runtimes/current/node_modules")+path.sep;
+settings.packages = settings.packages.filter(entry=>{
+  const source = typeof entry === "string" ? entry : entry.source;
+  return typeof source === "string" && path.resolve(source).startsWith(approvedModules);
+});
+settings.permissions.defaultMode = "auto";
 // Cổng permission của bản cài: thêm deny cho auth của fixture, bộ phân loại dùng model giả.
 settings.permissions.deny.push(`Path(${credentialFile.replaceAll("\\", "/")})`);
 settings.autoMode = { ...settings.autoMode, model: "config-test/worker", stateDir: path.join(fixture, "auto-mode") };

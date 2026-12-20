@@ -11,9 +11,9 @@
     "@gotgenes/pi-anthropic-auth": "3.9.0",
     "@juicesharp/rpiv-ask-user-question": "2.16.0",
     "@juicesharp/rpiv-todo": "2.16.0",
-    "@tintinweb/pi-subagents": "0.26.3",
+    "@tintinweb/pi-subagents": "0.27.0",
     "pi-open-tui": "0.4.10",
-    "pi-web-access": "0.48.0",
+    "pi-web-access": "0.49.0",
     "pi-background-tasks": "file:../../vendor/pi-background-tasks-2.6.10-pi1100.tgz",
     "@pi-archimedes/image-paste": "2.16.0"
   },
@@ -31,7 +31,8 @@
   },
   "overrides": {
     "@earendil-works/pi-coding-agent": {
-      "minimatch": "11.0.13"
+      "minimatch": "11.0.13",
+      "semver": "7.8.6"
     },
     "pi-web-access": {
       "linkedom": "0.18.15"

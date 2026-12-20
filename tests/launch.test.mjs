@@ -32,3 +32,23 @@ test("launcher chạy Pi với agent dir của bản cài và từ chối lệnh
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("pi-test dùng đúng Node đã cài khi PATH ban đầu thiếu node", t => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pi test launcher ")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, "bin"));
+  fs.mkdirSync(path.join(root, "tests"));
+  const launch = path.join(root, "bin", "launch.mjs");
+  fs.copyFileSync(path.join(repo, "runtime", "launch.mjs"), launch);
+  fs.writeFileSync(path.join(root, "install-state.json"), JSON.stringify({nodePath: process.execPath}));
+  for(const name of ["config-integration.mjs", "agent-integration.mjs"]){
+    fs.writeFileSync(path.join(root,"tests",name), `
+      import {execFileSync} from 'node:child_process';
+      import assert from 'node:assert/strict';
+      assert.equal(execFileSync('node',['-p','process.execPath'],{encoding:'utf8'}).trim(),process.execPath);
+    `);
+  }
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "path"));
+  const result = spawnSync(process.execPath,[launch,"test"],{env:{...env,PATH:root},encoding:"utf8"});
+  assert.equal(result.status,0,result.stderr);
+});

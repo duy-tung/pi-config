@@ -33,6 +33,12 @@ test("cấu hình cấp cho Parent có hướng dẫn tự làm và điều ki�
   assert.match(instructions, /mặc định parent tự triển khai/iu);
   assert.match(instructions, /`worker`.*độc lập.*ghép/iu);
   assert.match(instructions, /`reviewer`.*kiểm độc lập.*rủi ro/iu);
+  assert.match(instructions, /nếu thiếu dùng shell giới hạn phạm vi/iu);
+  assert.match(instructions, /giữ mã thoát và log gốc/iu);
+  const role = name => read(p.join(profile.agentDir, 'agents', name + '.md'));
+  assert.match(role('worker'), /quy trình review khi được giao hoặc dự án yêu cầu/iu);
+  assert.match(role('researcher'), /khi thiếu căn cứ/iu);
+  assert.match(role('reviewer'), /bằng chứng tái hiện/iu);
 });
 
 for (const platform of ["darwin", "linux", "win32"]) {

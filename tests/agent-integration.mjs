@@ -58,6 +58,13 @@ for (const name of modelRoles.SUBAGENT_ROLES) {
   fs.writeFileSync(path.join(agentDir, "agents", `${name}.md`), modelRoles.joinRole(fixtureRole));
 }
 const settings = readJson(path.join(agentDir, "settings.json"));
+// Chỉ nạp package của bộ cài trong provider giả, giữ nguyên cấu hình thật.
+const approvedModules = path.join(installRoot,"runtimes/current/node_modules")+path.sep;
+settings.packages = settings.packages.filter(entry=>{
+  const source = typeof entry === "string" ? entry : entry.source;
+  return typeof source === "string" && path.resolve(source).startsWith(approvedModules);
+});
+settings.permissions.defaultMode = "auto";
 settings.autoMode = { ...settings.autoMode, model: "config-test/parent", stateDir: path.join(fixture, "auto-mode") };
 Object.assign(settings, {
   defaultProvider: "config-test", defaultModel: "parent", defaultThinkingLevel: "off",
@@ -404,6 +411,18 @@ await check('background worker returns an ID, respects permission and reports co
   assert.equal(out[0]?.details?.status,'background');
   const [done]=await waitForBackground(before,1);
   assert.equal(done.id,out[0].details.agentId);
+  const records=sessionManager.getBranch()
+    .filter(entry=>entry.customType==='subagents:record' && entry.data?.id===done.id)
+    .map(entry=>entry.data);
+  assert.ok(records.some(r=>r.status==='running' && r.sessionFile));
+  const record=records.at(-1);
+  assert.equal(record.status,'completed');
+  assert.equal(path.dirname(record.sessionFile),path.join(path.dirname(sessionManager.getSessionFile()),sessionManager.getSessionId()));
+  assert.ok(fs.existsSync(record.sessionFile));
+  const result=await turn('read-finished-worker',[[tool('get_subagent_result',{agent_id:done.id})],final('RECEIVED')]);
+  assert.equal(result[0]?.details?.agentId,done.id);
+  assert.equal(result[0]?.details?.status,'completed');
+  assert.match(JSON.stringify(result[0].content),/ASYNC_DONE/u);
   assert.equal(fs.readFileSync(path.join(cwd,'async.txt'),'utf8'),'ASYNC_OK');
   const messages=control.seen.filter(x=>x.key==='child_async-worker').at(-1).messages;
   assert.ok(messages.some(m=>m.role==='toolResult'&&m.toolName==='read'&&m.isError));

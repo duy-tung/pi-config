@@ -11,7 +11,7 @@ import {backupFile,defaultsFile,describeMerge,planConfigFile,writeConfigPlan,wri
 import {acquireInstallLock} from './runtime/install-lock.mjs';
 import {mergesConfig,reconcileResources,retireAdvisor} from './lib/resources.mjs';
 import {LEGACY_MODEL_ROLES,SUBAGENT_ROLES,checkCatalog,loadModelDefaults,rebaseModels} from './runtime/model-roles.mjs';
-import {run,npmCli,npmTimeout,readJson,writeJson,sha256,shellQuote,assertSafePath} from './lib/system.mjs';
+import {run,npmCli,npmTimeout,readJson,writeJson,sha256,shellQuote,assertSafePath,sourceRevision} from './lib/system.mjs';
 
 const repoDir=path.dirname(fileURLToPath(import.meta.url));
 const argv=process.argv.slice(2);
@@ -33,10 +33,18 @@ const shellPath=process.env.PI_CONFIG_GIT_BASH;
 if(Number(process.versions.node.split('.')[0])<24)throw new Error('Cần Node 24 trở lên; bootstrap sẽ tự cài bản đã ghim.');
 if(!['darwin','linux','win32'].includes(process.platform))throw new Error('Chỉ hỗ trợ macOS, Linux, Windows.');
 const statePath=path.join(root,'install-state.json');
+if(fs.lstatSync(statePath,{throwIfNoEntry:false})?.isSymbolicLink())throw new Error('Không dùng install-state.json qua symlink.');
 const previous=fs.existsSync(statePath)?readJson(statePath):undefined;
-if(previous && (previous.agentDir!==agentDir || previous.binDir!==binDir))throw new Error('Root này đã dùng agent-dir/bin-dir khác. Dùng đúng các đường dẫn cũ.');
+const auth=path.join(agentDir,'auth.json');
+const authEntry=fs.lstatSync(auth,{throwIfNoEntry:false});
+if(authEntry&&!authEntry.isFile())throw new Error('Cần auth.json dạng file thường. Không thay đổi đích.');
+if(previous && (previous.root!==root || previous.agentDir!==agentDir || previous.binDir!==binDir))throw new Error('Đường dẫn bản cài đã thay đổi. Dùng đúng root, agent-dir và bin-dir cũ.');
 if(!previous && fs.existsSync(root) && fs.readdirSync(root).length)throw new Error('Root đã có dữ liệu không thuộc pi-config. Dùng --root khác; cấu hình hiện tại không bị ghi đè.');
 if(!previous && fs.existsSync(path.join(agentDir,'settings.json')))throw new Error('Pi đã có settings ở agent-dir. Dùng --agent-dir khác để nghiệm thu trước khi chuyển.');
+for(const name of ['assets','vendor','bin','tests','runtimes','runtimes/current','runtimes/current/node_modules','state','state/defaults','patches','backups']){
+  const dest=path.join(root,name);
+  if(fs.lstatSync(dest,{throwIfNoEntry:false})?.isSymbolicLink())throw new Error('Từ chối symlink đích: '+dest);
+}
 fs.mkdirSync(root,{recursive:true,mode:0o700});fs.mkdirSync(binDir,{recursive:true});
 const releaseLock=acquireInstallLock(root);
 const state={version:1,root,agentDir,binDir,nodePath,platform:process.platform,arch:process.arch,
@@ -92,7 +100,9 @@ function retireModelRoles(){
 }
 function copyTree(from,to){
   for(const entry of fs.readdirSync(from,{withFileTypes:true})){
+    if(['.git','node_modules','__pycache__','.DS_Store'].includes(entry.name))continue;
     const src=path.join(from,entry.name),dest=path.join(to,entry.name);
+    if(fs.lstatSync(dest,{throwIfNoEntry:false})?.isSymbolicLink())throw new Error('Từ chối symlink đích: '+dest);
     if(entry.isSymbolicLink())throw new Error('Không chép asset symlink');
     if(entry.isDirectory())copyTree(src,dest);else managed(dest,fs.readFileSync(src));
   }
@@ -106,20 +116,30 @@ async function installRuntime(name,relative){
   const manifestHash=sha256(patched.length?Buffer.concat([lockfile,Buffer.from(`\n${patched.join('\n')}`)]):lockfile);
   // Binary optional của nền tảng khác: xoá cả ở runtime giữ lại, để bản cài trước bản sửa này cũng nhẹ đi.
   const prunePlatforms=dir=>{const removed=prunePlatformPackages(dir);if(removed.length)console.log(`${name}: bỏ ${removed.length} package optional của nền tảng khác`);};
-  if(previous?.runtimes[name]===manifestHash && fs.existsSync(path.join(dest,'node_modules'))){console.log(`${name}: giữ runtime đã cài`);prunePlatforms(dest);return;}
-  const stage=path.join(path.dirname(dest),`.${path.basename(dest)}-stage-${process.pid}`);
-  fs.mkdirSync(stage,{recursive:true});
-  for(const file of ['package.json','package-lock.json'])fs.copyFileSync(path.join(source,file),path.join(stage,file));
-  console.log(`${name}: cài dependency từ lockfile`);
+  // node_modules có thể bị xóa một phần dù checksum trong state vẫn khớp.
+  const manifest=readJson(path.join(source,'package.json'));
+  if(previous?.runtimes[name]===manifestHash && Object.entries(manifest.dependencies).every(([pkg,v])=>{
+    const file=path.join(dest,'node_modules',pkg,'package.json');
+    try{return readJson(file).version===(manifest.piPlatform?.localPackages?.[pkg]?.version??v);}
+    catch{return false;}
+  })){
+    console.log(`${name}: giữ runtime đã cài`);prunePlatforms(dest);return;
+  }
+  fs.mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});
+  const stage=fs.mkdtempSync(path.join(path.dirname(dest),`.${name}-stage-`));
   try{
-    await run(nodePath,[npmCli(),'ci','--ignore-scripts','--omit=dev','--no-fund'],{
+    for(const file of ['package.json','package-lock.json'])fs.copyFileSync(path.join(source,file),path.join(stage,file));
+    console.log(`${name}: cài dependency từ lockfile`);
+    await run(nodePath,[npmCli(),'ci','--ignore-scripts','--omit=dev','--no-fund','--no-audit'],{
       cwd:stage,timeout:npmTimeout(),
       timeoutHint:'Tải package từ registry npm quá chậm. Chạy lại installer (gói đã tải nằm trong cache của npm), hoặc tăng giới hạn bằng PI_CONFIG_NPM_TIMEOUT_MINUTES (mặc định 30).',
     });
     prunePlatforms(stage);
-    if(fs.existsSync(dest))moveToBackups(dest,`runtime-${name}`);
-    fs.renameSync(stage,dest);state.runtimes[name]=manifestHash;writeJson(statePath,state);
-  }catch(error){fs.rmSync(stage,{recursive:true,force:true});throw error;}
+    const old=fs.existsSync(dest)?moveToBackups(dest,`runtime-${name}`):undefined;
+    try{fs.renameSync(stage,dest);}
+    catch(error){if(old)fs.renameSync(old,dest);throw error;}
+    state.runtimes[name]=manifestHash;writeJson(statePath,state);
+  }finally{fs.rmSync(stage,{recursive:true,force:true});}
 }
 // Chuyển thư mục runtime/nguồn cũ vào backups/<label>-<thời điểm>; pruneBackups xoá khi cài xong.
 function moveToBackups(dest,label){
@@ -216,11 +236,11 @@ try{
   const files=buildConfiguration({root,agentDir,platform:process.platform,home,repoDir,shellPath:state.shellPath,modelDefaults:models});
   for(const file of files)(mergesConfig(file.path,{agentDir})?managedJson:managed)(file.path,file.content);
   for(const [name,action] of Object.entries({'pi':'main','pi-doctor':'doctor','pi-test':'test'}))launcher(name,action);
-  const auth=path.join(agentDir,'auth.json');
-  if(!fs.existsSync(auth)){fs.mkdirSync(agentDir,{recursive:true,mode:0o700});fs.writeFileSync(auth,'{}\n',{mode:0o600});}
+  if(!authEntry)fs.writeFileSync(auth,'{}\n',{flag:'wx',mode:0o600});
   await addPath();
   reconcileResources({root,agentDir,binDir,state,wanted});
   const leftovers=retiredFirecrawl?firecrawlLeftovers(files):[];
+  state.revision=sourceRevision(repoDir);
   state.installedAt=new Date().toISOString();writeJson(statePath,state);
   const pruned=pruneBackups(root);
   if(pruned.length)console.log(`Đã xoá ${pruned.length} bản backup cũ (runtime, nguồn, tài nguyên, file cấu hình) trong ${path.join(root,'backups')}.`);
