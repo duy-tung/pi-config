@@ -151,6 +151,10 @@ test('/agents và /permissions trong phiên Pi thật: Model/Thinking của agen
     assert.match(last().message, /^Manual mode: Pi would ask you before running this \(no classifier call\)\.$/u);
     await runtime.session.prompt('/permissions test git status');
     assert.match(last().message, /^Decision without classifier: allow \(read-only command\)$/u);
+    const decision = last().message, beforeAlias = notices.length;
+    await runtime.session.prompt('/permission test git status');
+    assert.equal(notices.length, beforeAlias + 1);
+    assert.equal(last().message, decision);
     await permissions(/^Mode: manual/u, /^⏵⏵ auto mode on$/u);
     await permissions();
     assert.equal(titles.at(-1), 'Permissions · ⏵⏵ auto mode on');

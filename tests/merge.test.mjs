@@ -297,3 +297,16 @@ test('file role: chưa sửa thì nhận bản mới; không đổi gì thì kh�
   assert.match(describeMerge({file: 'w.md', ...additive}).at(-1), /giữ phần prompt hiện có, khác bản mới/u);
   assert.deepEqual(reconcileRole({next, current: 'không có frontmatter', base}), {invalid: true, changes: [], conflicts: []});
 });
+
+test('đổi provider mặc định không ghép tên model đã tùy chỉnh với provider mới',()=>{
+  const base={defaultProvider:'old',defaultModel:'original',theme:'light'};
+  const next={defaultProvider:'new',defaultModel:'next',theme:'dark'};
+  for(const current of [{...base,defaultModel:'chosen'},{...base,defaultProvider:'local'}]){
+    const result=merge(base,next,current);
+    assert.deepEqual(result.value,{...current,theme:'dark'});
+    assert.deepEqual(result.changes.map(c=>c.path),[['theme']]);
+    assert.equal(result.conflicts.length,2);
+    assert.deepEqual(merge(next,next,result.value).value,result.value);
+  }
+  assert.deepEqual(merge(base,next,{...base,theme:'custom'}).value,{...next,theme:'custom'});
+});

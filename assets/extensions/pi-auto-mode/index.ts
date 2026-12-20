@@ -72,8 +72,8 @@ export default function piAutoMode(pi: ExtensionAPI) {
   let state = new PermissionState();
 
   let mode: PermissionMode = "auto";
-  /** Bypass chọn được trong /permissions → Mode: phiên mở bằng bypass (cờ hoặc defaultMode) hoặc --allow-dangerously-skip-permissions. */
-  let bypassAvailable = false;
+  /** Ngoài terminal, chỉ cho chọn Bypass khi đã cho phép từ lúc mở phiên. */
+  let bypassOptIn = false;
   let sessionId = "";
   /** Thư mục làm việc của phiên, cho luật lưu theo project khi không có ctx (trạng thái của /permissions). */
   let sessionCwd = process.cwd();
@@ -92,7 +92,7 @@ export default function piAutoMode(pi: ExtensionAPI) {
   });
   pi.registerFlag("dangerously-skip-permissions", { type: "boolean", description: "Start in bypass permissions mode (no permission checks)" });
   pi.registerFlag("allow-dangerously-skip-permissions", {
-    type: "boolean", description: "Make bypass permissions mode selectable in /permissions without starting in it",
+    type: "boolean", description: "Offer bypass in /permissions over RPC without starting in it (not needed in the terminal)",
   });
   pi.registerFlag("add-dir", {
     type: "string", description: `Additional working directory for this session (several: separate with "${path.delimiter}")`,
@@ -112,7 +112,7 @@ export default function piAutoMode(pi: ExtensionAPI) {
     ctx.ui.setWidget(WIDGET, (tui, theme) => {
       widgetTui = tui as { requestRender?: () => void };
       return {
-        render: () => [`${theme.fg(MODE_COLORS[mode], MODE_LABELS[mode])}${theme.fg("dim", " (/permissions to change)")}`],
+        render: () => [theme.fg(MODE_COLORS[mode], MODE_LABELS[mode])],
         invalidate() {},
       };
     }, { placement: "belowEditor" });
@@ -653,8 +653,7 @@ export default function piAutoMode(pi: ExtensionAPI) {
     // Không bao giờ khôi phục bypass từ phiên cũ; chỉ cờ dòng lệnh hoặc settings người dùng.
     const flagBypass = pi.getFlag("dangerously-skip-permissions") === true;
     const wanted = flagBypass ? "bypass" : parseMode(pi.getFlag("permission-mode")) ?? config.defaultMode;
-    // Như Claude Code: bypass chỉ chọn được giữa phiên khi phiên được mở với bypass (kể cả khi từ chối cảnh báo).
-    bypassAvailable = wanted === "bypass" || pi.getFlag("allow-dangerously-skip-permissions") === true;
+    bypassOptIn = wanted === "bypass" || pi.getFlag("allow-dangerously-skip-permissions") === true;
     const added = pi.getFlag("add-dir");
     if (typeof added === "string") {
       for (const dir of added.split(path.delimiter).filter(Boolean)) {
@@ -887,7 +886,7 @@ export default function piAutoMode(pi: ExtensionAPI) {
   }
 
   // Một menu cho mọi thứ của cổng permission (thay /auto-mode cũ): mode, bộ phân loại, lệnh bị chặn, luật, chạy thử.
-  pi.registerCommand("permissions", {
+  const permissionsCommand: Parameters<ExtensionAPI["registerCommand"]>[1] = {
     description: "Permission mode, classifier model, recently denied actions, rules and dry runs: /permissions [test <command>]",
     getArgumentCompletions: (prefix) => permissionsCompletions(prefix),
     handler: async (args, ctx) => {
@@ -917,7 +916,8 @@ export default function piAutoMode(pi: ExtensionAPI) {
       switch (options.indexOf(choice)) {
         case 0: {
           if (child) return;
-          const modes = availableModes(bypassAvailable || currentMode() === "bypass");
+          const showBypass = ctx.mode === "tui" ? !bypassBlocked() : bypassOptIn || currentMode() === "bypass";
+          const modes = availableModes(showBypass);
           const labels = modes.map((item) => `${MODE_LABELS[item]}${item === currentMode() ? " (current)" : ""}`);
           const picked = await ctx.ui.select("Permission mode", labels);
           if (picked) await switchMode(ctx, modes[labels.indexOf(picked)]);
@@ -941,5 +941,7 @@ export default function piAutoMode(pi: ExtensionAPI) {
         }
       }
     },
-  });
+  };
+  pi.registerCommand("permissions", permissionsCommand);
+  pi.registerCommand("permission", { ...permissionsCommand, description: "Alias for /permissions" });
 }

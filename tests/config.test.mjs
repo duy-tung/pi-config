@@ -35,8 +35,10 @@ test("cấu hình cấp cho Parent có hướng dẫn tự làm và điều ki�
   assert.match(instructions, /`reviewer`.*kiểm độc lập.*rủi ro/iu);
   assert.match(instructions, /nếu thiếu dùng shell giới hạn phạm vi/iu);
   assert.match(instructions, /giữ mã thoát và log gốc/iu);
+  assert.match(instructions, /giữ nguyên ID, SHA, điều kiện và mức độ chắc chắn/iu);
   const role = name => read(p.join(profile.agentDir, 'agents', name + '.md'));
   assert.match(role('worker'), /quy trình review khi được giao hoặc dự án yêu cầu/iu);
+  assert.match(role('worker'), /phạm vi đã kiểm.*điều chưa xác minh/iu);
   assert.match(role('researcher'), /khi thiếu căn cứ/iu);
   assert.match(role('reviewer'), /bằng chứng tái hiện/iu);
 });

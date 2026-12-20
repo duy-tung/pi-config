@@ -321,3 +321,23 @@ test('đổi retrievalOnly trong tệp hoặc môi trường làm thay đổi d�
   f.put('web-search.json',{retrievalOnly:'DO_NOT_PRINT'});
   assert.notEqual(f.invoke().status,0);
 });
+
+test('dùng đúng đường dẫn ghi khi cài nếu launcher chạy qua bí danh',t=>{
+  const f=setup(t),expected=f.read();
+  const alias=path.join(f.root,'alias');
+  fs.symlinkSync(f.root,alias,'dir');
+  save(path.join(f.root,'install-state.json'),{...f.state,root:alias});
+  f.put('settings.json',{...f.settings,packages:[path.join(alias,path.relative(f.root,f.pkg)),f.settings.packages[1]]});
+  assert.deepEqual(f.read(),expected);
+});
+
+test('không dùng root khác launcher hoặc đường dẫn agent tương đối',t=>{
+  const f=setup(t);
+  for(const change of [{root:f.agentDir},{agentDir:'agent'}]){
+    save(path.join(f.root,'install-state.json'),{...f.state,...change});
+    const r=f.invoke();
+    assert.notEqual(r.status,0);
+    assert.equal(r.stdout,'');
+    assert.ok(!r.stderr.includes(f.root));
+  }
+});
