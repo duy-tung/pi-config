@@ -98,16 +98,19 @@ const read = file => {
   }
 };
 
+export function mainModel(settings) {
+  const model = settings.defaultProvider && settings.defaultModel ? `${settings.defaultProvider}/${settings.defaultModel}` : undefined;
+  return {
+    model, thinking: settings.modelThinkingLevels?.[model] ?? settings.defaultThinkingLevel,
+  };
+}
+
 /**
  * Model/thinking đang có hiệu lực theo các file gốc của agent dir, kèm file quyết định giá trị đó.
  */
 export function effectiveModelRoles(agentDir) {
   const settings = read(path.join(agentDir, 'settings.json')) ?? {};
-  const result = {};
-  const model = settings.defaultProvider && settings.defaultModel ? `${settings.defaultProvider}/${settings.defaultModel}` : undefined;
-  result.main = {
-    model, thinking: settings.modelThinkingLevels?.[model] ?? settings.defaultThinkingLevel, file: 'settings.json',
-  };
+  const result = {main: {...mainModel(settings), file: 'settings.json'}};
   for (const name of SUBAGENT_ROLES) {
     const file = path.join(agentDir, 'agents', `${name}.md`);
     result[name] = {...(fs.existsSync(file) ? roleModel(fs.readFileSync(file, 'utf8')) : {}), file: `agents/${name}.md`};

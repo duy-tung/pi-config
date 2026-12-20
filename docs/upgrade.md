@@ -28,10 +28,11 @@ cp "$tmp/manifests/current/package-lock.json" manifests/current/
 
 Đọc diff của lockfile: chỉ các package định nâng và dependency của chúng được đổi.
 
-Hai mục `overrides` trong manifest giữ các dependency gián tiếp ở bản đã vá.
+Các mục `overrides` trong manifest giữ các dependency gián tiếp ở bản đã vá.
 
 - Pi 1.10.0 ghim `minimatch` 11.0.9. Bộ cài dùng 11.0.13.
-- `pi-web-access` 0.48.0 yêu cầu `linkedom` ^0.16.0. Bộ cài dùng 0.18.15 để cả extension và `defuddle` dùng chung `css-select` 7.0.0 và `css-what` 8.1.0. Smoke test `native-search-wire` kiểm tra `fetch_content` trích nội dung HTML.
+- Pi 1.10.0 ghim `semver` 7.8.5. Bộ cài dùng 7.8.6 để xử lý [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6).
+- `pi-web-access` 0.49.0 yêu cầu `linkedom` ^0.16.0. Bộ cài dùng 0.18.15 để cả extension và `defuddle` dùng chung `css-select` 7.0.0 và `css-what` 8.1.0. Smoke test `native-search-wire` kiểm tra `fetch_content` trích nội dung HTML.
 
 Sau khi nâng, bỏ từng override khi upstream đã cho phép dùng bản vá. Kiểm tra bằng `npm audit --package-lock-only --prefix manifests/current` và chạy lại smoke.
 

@@ -4,11 +4,25 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {run,npmCli,npmTimeout,readJson,writeJson,sha256} from '../lib/system.mjs';
+import {run,npmCli,npmTimeout,readJson,writeJson,sha256,sourceRevision} from '../lib/system.mjs';
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'pi-config-smoke-'));
 const root=path.join(temporary,'platform with spaces'),agentDir=path.join(temporary,'agent'),binDir=path.join(temporary,'bin');
 const args=[path.join(repo,'install.mjs'),'--root',root,'--agent-dir',agentDir,'--bin-dir',binDir,'--no-path'];
+// Kiểm tra cả liên kết đứt trước khi tạo state hay ghi tệp đăng nhập.
+if(process.platform!=='win32'){
+  for(const [dir,name] of [[root,'install-state.json'],[agentDir,'auth.json']]){
+    const file=path.join(dir,name),outside=path.join(temporary,'unrelated');
+    fs.mkdirSync(dir,{recursive:true});
+    fs.symlinkSync(outside,file);
+    const denied=spawnSync(process.execPath,args,{encoding:'utf8'});
+    assert.equal(denied.status,1);
+    assert.ok(denied.stderr.includes(name),denied.stderr);
+    assert.ok(!fs.existsSync(outside)&&fs.lstatSync(file).isSymbolicLink());
+    fs.unlinkSync(file);
+    assert.ok(!fs.existsSync(path.join(root,'install-state.json')));
+  }
+}
 // Lần cài đầu chạy npm ci cho runtime, tối đa npmTimeout() (registry chậm trên runner Windows).
 await run(process.execPath,args,{timeout:npmTimeout()+600000});
 await run(process.execPath,[path.join(root,'bin/launch.mjs'),'main','--version']);
@@ -16,9 +30,19 @@ await run(process.execPath,[path.join(root,'bin/launch.mjs'),'main','--version']
 {
   const windows=process.platform==='win32';
   const launcherPath=path.join(binDir,windows?'pi.cmd':'pi');
-  const exec=file=>windows?spawnSync('cmd.exe',['/d','/c',file,'--version'],{encoding:'utf8'}):spawnSync(file,['--version'],{encoding:'utf8'});
+  const exec=(file,arg='--version')=>windows?spawnSync('cmd.exe',['/d','/c',file,arg],{encoding:'utf8'}):spawnSync(file,[arg],{encoding:'utf8'});
   const ok=exec(launcherPath);
   assert.equal(ok.status,0,ok.stdout+ok.stderr);
+  const result=exec(path.join(binDir,windows?'pi-doctor.cmd':'pi-doctor'),'--fingerprint');
+  assert.equal(result.status,0,result.stderr);
+  assert.ok(!result.stdout.includes(temporary));
+  const fingerprint=JSON.parse(result.stdout);
+  const {dependencies}=readJson(path.join(repo,'manifests/current/package.json'));
+  assert.equal(fingerprint.revision,sourceRevision(repo));
+  assert.equal(fingerprint.pi,dependencies['@earendil-works/pi-coding-agent']);
+  assert.equal(fingerprint.extensions['pi-web-access'],dependencies['pi-web-access']);
+  assert.equal(fingerprint.untracked,0);
+  assert.match(fingerprint.hash,/^[0-9a-f]{64}$/u);
   const broken=path.join(temporary,windows?'broken.cmd':'broken');
   fs.writeFileSync(broken,fs.readFileSync(launcherPath,'utf8').replaceAll(process.execPath,path.join(temporary,'gone','node'+(windows?'.exe':''))),{mode:0o755});
   const gone=exec(broken);
@@ -44,10 +68,13 @@ assert.ok(!fs.existsSync(path.join(root,'runtimes','current','node_modules','pi-
 const webDir=path.join(root,'runtimes','current','node_modules','pi-web-access'),webAside=`${webDir}.aside`;
 fs.renameSync(webDir,webAside);
 const missing=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
-fs.renameSync(webAside,webDir);
 assert.equal(missing.status,1,missing.stdout+missing.stderr);
 assert.match(missing.stderr,/^current\/pi-web-access: chưa cài \(thiếu /mu);
 assert.doesNotMatch(missing.stderr,/ENOENT|at file:/u);
+// Lockfile không đổi nhưng thiếu package trực tiếp, phải dựng lại runtime.
+assert.match(install(),/current: cài dependency từ lockfile/u);
+assert.equal(readJson(path.join(webDir,'package.json')).version,readJson(path.join(repo,'manifests/current/package.json')).dependencies['pi-web-access']);
+assert.ok(!fs.existsSync(webAside));
 // Package người dùng thêm: npm:/git: do Pi tự cài khi mở phiên nên doctor không báo; đường dẫn không tồn tại thì báo.
 const userSettings=path.join(agentDir,'settings.json'),settingsBytes=fs.readFileSync(userSettings);
 const withPackages=readJson(userSettings);
@@ -64,7 +91,7 @@ const typecheck=path.join(temporary,'typecheck');
 fs.cpSync(path.join(repo,'manifests','typecheck'),typecheck,{recursive:true});
 await run(process.execPath,[npmCli(),'ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:typecheck,timeout:npmTimeout()});
 const tsc=path.join(typecheck,'node_modules','typescript','bin','tsc');
-await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','claude-effort-wire','auto-mode-wire','rewind-session','rewind-hooks','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
+await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','retrieval-only-wire','claude-effort-wire','auto-mode-wire','rewind-session','rewind-hooks','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
 await run(process.execPath,[path.join(repo,'tests/config-integration.mjs'),root]);
 await run(process.execPath,[path.join(repo,'tests/agent-integration.mjs'),root]);
 // Cài lại gộp ba chiều file JSON cấu hình: base là mặc định lần cài trước, lưu riêng trong <root>/state/defaults.
@@ -306,6 +333,7 @@ assert.equal(fs.existsSync(retiredSource),false);
 assert.ok(!Object.hasOwn(readJson(installState).sources,'mattpocock-skills'));
 const beforeThird=snapshot();
 const third=install();
+assert.match(third,/current: giữ runtime đã cài/u);
 assert.deepEqual(snapshot(),beforeThird);
 assert.doesNotMatch(third,/Đã gộp|Chưa có mặc định|xung đột|Giữ phần bạn đã sửa|Giữ nguyên các file/u);
 const state=readJson(path.join(root,'install-state.json'));assert.deepEqual(state.sources,{});
@@ -313,7 +341,7 @@ const state=readJson(path.join(root,'install-state.json'));assert.deepEqual(stat
 assert.ok(!fs.existsSync(path.join(root,'assets','skills')));
 assert.deepEqual(readJson(path.join(agentDir,'settings.json')).skills,[]);
 assert.equal(fs.existsSync(path.join(root,'.install.lock')),false);
-console.log('PASS: cài sạch, một runtime Pi, không skill, auth/permission, type của bản vá; cài lại gộp mặc định mới, giữ tùy chỉnh và secret giả; chuyển model-roles.json cũ vào backups, giữ model đang chạy; pi-doctor báo model sai tên; bỏ nguồn skills cũ; lần cuối không đổi gì.');
+console.log('PASS: cài sạch, một runtime Pi, không skill, auth/permission, type của bản vá, pi-doctor --fingerprint, tự sửa runtime thiếu package, giữ tùy chỉnh và secret giả, chuyển model-roles.json cũ vào backups, giữ model đang chạy, pi-doctor báo model sai tên, bỏ nguồn skills cũ, lần cuối không đổi gì.');
 console.log(`Fixture: ${root}`);
 if(process.env.GITHUB_ENV){
   fs.appendFileSync(process.env.GITHUB_ENV,`PI_CONFIG_SMOKE_ROOT=${root}\nPI_CONFIG_SMOKE_AGENT_DIR=${agentDir}\nPI_CONFIG_SMOKE_BIN_DIR=${binDir}\n`);

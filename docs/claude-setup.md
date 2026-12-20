@@ -54,7 +54,11 @@ pi-config có extension `claude-usage`:
 
 ## Native web search
 
-`web_search` (pi-web-access 0.48.0) định tuyến `["anthropic"]` với `useCurrentModel: true`, không có provider dự phòng:
+Với `pi-web-access` 0.49.0, bản vá xếp Anthropic vào nhóm cần model ở cả tìm kiếm và tải trang. Khi bật `retrievalOnly`, không dùng Anthropic cho hai đường này. Cấu hình chỉ có provider cần model sẽ báo thiếu đường truy xuất. Muốn dùng chế độ đó, cần có provider truy xuất được phép trong danh sách.
+
+`fetch_content` vẫn tải PDF từ URL. Bản cài không bật đọc PDF từ đường dẫn máy qua công cụ mạng. Dùng công cụ đọc file với quyền tương ứng trong workspace. Khi nâng cấp cấu hình riêng, kiểm tra danh sách provider trong [changelog 0.49.0](https://github.com/nicobailon/pi-web-access/blob/main/CHANGELOG.md). Một số provider cũ đã bị gỡ, gồm `search1api` và `specstream` cho tải trang.
+
+`web_search` (pi-web-access 0.49.0) định tuyến `["anthropic"]` với `useCurrentModel: true`, không có provider dự phòng:
 
 | Model hiện tại | Cách tìm |
 |---|---|

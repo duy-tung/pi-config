@@ -108,14 +108,27 @@ Agent có context riêng. Mỗi lần chạy hoặc resume, researcher có 20 l�
 
 Auto mode là lớp duyệt bằng model, không thay thế sandbox hệ điều hành: bộ phân loại có thể sai. Luật `permissions.deny` (file bí mật, `sudo`...) áp dụng ở mọi mode như Claude Code: chặn tool file và đường dẫn ghi rõ trong lệnh shell; glob, đọc cả cây (`grep -r`, `tar`) và biến không được quét, tool `grep` của Pi bỏ các dòng thuộc file bị deny khỏi kết quả. Chương trình tùy ý (`node`, `python -c`...) vẫn tự mở được file; xem [deny đường dẫn](docs/auto-mode.md#deny-đường-dẫn-với-lệnh-shell). Project cần được trust trước khi dùng cấu hình của project; settings của project không bật được bypass hay thêm luật allow. Nguồn web là dữ liệu để tham khảo, không phải instruction.
 
+## Dấu cấu hình
+
+Chạy `pi-doctor --fingerprint` khi cần đối chiếu môi trường giữa hai lần chạy. Lệnh chỉ đọc tệp cục bộ và trả một dòng JSON với `schema` bằng 1. Khi dữ liệu bắt buộc thiếu hoặc hỏng, lệnh trả mã khác 0 và không in JSON. Chạy `pi-doctor` riêng để chẩn đoán.
+
+- `revision` là HEAD của repo nguồn lúc cài. Giá trị là `null` nếu cài từ ZIP hoặc không xác định được commit. Thay đổi chưa commit và tuỳ chỉnh sau khi cài không thể hiện ở trường này.
+- `roles` ghi model và mức suy luận theo cấu hình sau khi gộp. Mức của classifier áp dụng ở bước hai. `session` lấy từ `PI_PROVIDER`, `PI_MODEL` và `PI_REASONING_LEVEL` trong shell do Pi mở. Ngoài phiên, giá trị thường là `null`. Model phiên có thể khác mặc định hoặc model thực tế của agent con.
+- `profile` là SHA-256 của các trường đã chọn về vai, prompt, chế độ quyền mặc định, giới hạn đọc và agent, tuyến tìm kiếm (kể cả `retrievalOnly` trong tệp hoặc qua `PI_WEB_ACCESS_RETRIEVAL_ONLY`), lựa chọn extension và skill nhận diện được. `hash` tính thêm phiên bản Pi, các gói đã biết, mã runtime và thông tin phiên. Nên so sánh trong cùng loại phiên.
+- `extensions` ghi phiên bản thực tế của gói đã biết. Gói npm chưa được tải có phiên bản `null`. `untracked` đếm nguồn package chưa nhận diện. `untrackedSkills` đếm các mục `settings.skills` ngoài thư mục được hỗ trợ.
+
+Nếu cài [work](https://github.com/duy-tung/work) bằng `pi install git:github.com/duy-tung/work` hoặc `pi install ~/skills/work`, dấu tính cả nội dung `SKILL.md` của bộ này. Lệnh cũng nhận diện đường dẫn tuyệt đối đến `~/.local/share/pi-work/source/skills` trong `settings.skills`. Bộ cài Pi không tự cài skill.
+
+Kết quả có tên model và phiên bản gói. Lệnh không xuất nội dung prompt, đường dẫn cài đặt hoặc lịch sử, không đọc tệp đăng nhập và không truy cập mạng. Dấu chỉ hỗ trợ đối chiếu, không kiểm toàn vẹn mọi tệp, luật theo dự án, mã extension tuỳ chỉnh hoặc tài liệu tham chiếu của skill.
+
 ## Phiên bản
 
 | Thành phần | Phiên bản |
 |---|---|
 | Pi (`@earendil-works/pi-coding-agent`, `pi-ai`, `pi-agent-core`, `pi-tui`) | 1.10.0 |
-| `@tintinweb/pi-subagents` | 0.26.3 |
+| `@tintinweb/pi-subagents` | 0.27.0 |
 | `@gotgenes/pi-anthropic-auth` | 3.9.0 |
-| `pi-web-access` | 0.48.0 |
+| `pi-web-access` | 0.49.0 |
 | `@juicesharp/rpiv-ask-user-question`, `rpiv-todo` | 2.16.0 |
 | `pi-background-tasks` | 2.6.10 |
 | `pi-open-tui` | 0.4.10 |
@@ -127,7 +140,7 @@ Các manifest và lockfile nằm trong [manifests](manifests). pi-background-tas
 
 Mặc định: runtime ở `~/.local/share/pi-platform`, main agent ở `~/.pi/agent`, launcher ở `~/.local/bin`. Windows dùng các thư mục tương ứng trong user profile.
 
-Installer chỉ quản lý bản cài có `install-state.json` phù hợp. Với root đã có dữ liệu khác, dùng đường dẫn riêng:
+Khi cài lại, giữ đúng `root`, `agent-dir` và `bin-dir` ghi trong `install-state.json`. Bộ cài từ chối liên kết tượng trưng ở tệp này và yêu cầu `auth.json` là tệp thường nếu đã có. Nếu thư mục đích đang chứa dữ liệu khác, chọn đường dẫn riêng.
 
 ```sh
 node install.mjs --root /duong-dan/platform --agent-dir /duong-dan/agent --bin-dir /duong-dan/bin --no-path
@@ -135,7 +148,7 @@ node install.mjs --root /duong-dan/platform --agent-dir /duong-dan/agent --bin-d
 
 Role, subagents và cấu hình công cụ cùng nằm trong agent directory. Một runtime Pi duy nhất ở `runtimes/current`.
 
-Khi chạy lại, installer dùng lockfile và checksum để kiểm tính nhất quán; runtime được cài lại khi lockfile hoặc kết quả bản vá đổi, để bản vá luôn áp lên file gốc. Bản runtime và nguồn cũ được chuyển vào `<root>/backups` trong lúc cài và xoá khi cài xong (muốn quay lại thì cài lại commit cũ của repo); 3 lần gỡ tài nguyên gần nhất được giữ lại, bản sao file cấu hình trước khi ghi đè giữ 20 bản mới nhất cho mỗi file.
+Khi chạy lại, bộ cài dựng lại runtime nếu lockfile hoặc kết quả bản vá đổi, hoặc khi thiếu một dependency trực tiếp hay phiên bản của nó khác manifest. Nếu không thể chuyển runtime mới vào vị trí, bộ cài khôi phục thư mục runtime cũ. Bản runtime và nguồn cũ được chuyển vào `<root>/backups` trong lúc cài và xoá khi cài xong (muốn quay lại thì cài lại commit cũ của repo); 3 lần gỡ tài nguyên gần nhất được giữ lại, bản sao file cấu hình trước khi ghi đè giữ 20 bản mới nhất cho mỗi file.
 
 File JSON cấu hình trong agent directory, kể cả `settings.json` mà Pi ghi lại khi đổi model hay thinking, được gộp ba chiều với mặc định của lần cài trước (lưu ở `<root>/state/defaults`):
 - Giá trị bạn chưa đổi nhận mặc định mới; giá trị bạn đã đổi được giữ. Nếu mặc định mới cũng đổi chính giá trị đó, installer giữ của bạn và báo xung đột kèm mặc định mới.

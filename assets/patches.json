@@ -75,11 +75,11 @@
     {
       "package": "@tintinweb/pi-subagents",
       "versions": {
-        "current": "0.26.3"
+        "current": "0.27.0"
       },
       "file": "src/agent-runner.ts",
-      "originalSha256": "ac33f63ae7f7978365ff17d96de2b9b9d328c9625a58c2b60529cd50ad37505f",
-      "patchedSha256": "9a48290594545ff152a30d956636b717e6bacc41f4a1d93309bfa6642fa59a61",
+      "originalSha256": "523034ee41e23b4a5e44f75439c49eda2e23ebddcb29badeae186b1e3e853426",
+      "patchedSha256": "3ee8f3e78f29c05f2f4e076bfc04b0094a1e693b4475e8a596ac8e1b258c442f",
       "edits": [
         {
           "before": "  const { session, modelFallbackMessage } = await runInChildSessionContext(() => createAgentSession(sessionOpts));",
@@ -101,15 +101,15 @@
     {
       "package": "@tintinweb/pi-subagents",
       "versions": {
-        "current": "0.26.3"
+        "current": "0.27.0"
       },
       "file": "src/index.ts",
-      "originalSha256": "dccb729d4dd177de4ba4a91dfb2d1b4d1d69e90cf8ac7ded8ef022e158cf520b",
-      "patchedSha256": "e869a51575629b002109b3859dca0e6ad7634b30c455256fee1d3b1ec89505c3",
+      "originalSha256": "4572d5228c402488a7927854ca0c776eae7ed759f4f2dc9b747c05beb0f3b763",
+      "patchedSha256": "cfbeba60db9b1f838d687e330c3058eed10ce553179ad81d26fe11f94733318a",
       "edits": [
         {
-          "before": "import { type AgentSession, defineTool, type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir } from \"@earendil-works/pi-coding-agent\";\n",
-          "after": "import { type AgentSession, defineTool, type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir, getMarkdownTheme, keyHint } from \"@earendil-works/pi-coding-agent\";\n",
+          "before": "import { type AgentSession, type BeforeAgentStartEventResult, defineTool, type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir } from \"@earendil-works/pi-coding-agent\";\n",
+          "after": "import { type AgentSession, type BeforeAgentStartEventResult, defineTool, type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir, getMarkdownTheme, keyHint } from \"@earendil-works/pi-coding-agent\";\n",
           "count": 1
         },
         {
@@ -162,11 +162,11 @@
     {
       "package": "@tintinweb/pi-subagents",
       "versions": {
-        "current": "0.26.3"
+        "current": "0.27.0"
       },
       "file": "src/ui/agents-menu.ts",
-      "originalSha256": "719cfdd17607442e727842715c690c615fd9f9e2531f9b8ac3c073836a8763fb",
-      "patchedSha256": "ed8e6d07a5a5d220c153e452c5a4fe03d769efac8fe63ecdb977324728ba8eb3",
+      "originalSha256": "f82f424df242e586e878b70dc7a2779bdfeb9e8d336495be9a15117cee8a3d0f",
+      "patchedSha256": "743e3e333bbecb191a28f4e753a04e53fe7f6a79a4648f46683d13ed8236b5e5",
       "edits": [
         {
           "before": "import { type ExtensionAPI, type ExtensionCommandContext, getSettingsListTheme } from \"@earendil-works/pi-coding-agent\";\nimport { Container, type SettingItem, SettingsList, Spacer, Text } from \"@earendil-works/pi-tui\";\n",
@@ -174,8 +174,8 @@
           "count": 1
         },
         {
-          "before": "import { formatDuration, getDisplayName } from \"./agent-widget.js\";\n",
-          "after": "import { formatDuration, getDisplayName, type Theme } from \"./agent-widget.js\";\n",
+          "before": "import { getDisplayName } from \"./agent-widget.js\";\n",
+          "after": "import { getDisplayName, type Theme } from \"./agent-widget.js\";\n",
           "count": 1
         },
         {
@@ -235,11 +235,11 @@
     {
       "package": "pi-web-access",
       "versions": {
-        "current": "0.48.0"
+        "current": "0.49.0"
       },
       "file": "dist/index.js",
-      "originalSha256": "825dff2ba25684d767d54285ac71ed0838490d8f84862527377476741dd9363f",
-      "patchedSha256": "a14757a5ed48374307fb198b4cb79a52fecef01149522a111e3f9947b390c3a1",
+      "originalSha256": "32e515dd2b936a3c7543ab709d93f02484fd29e404d7c230b486dfb564771ff5",
+      "patchedSha256": "9db14a752d2166d8e76fddc267739b52e9535f52f755fcce079ca28325fb5c74",
       "edits": [
         {
           "before": "var RESOLVED_SEARCH_PROVIDERS = [\"openai\", \"brave\", ",
@@ -248,8 +248,8 @@
           "count": 1
         },
         {
-          "before": "    ...allowedProviders ? { allowedProviders } : {}\n  };\n  return cachedSearchConfig;",
-          "after": "    ...allowedProviders ? { allowedProviders } : {},\n    ...piConfigAnthropicSearch.configEntry(raw)\n  };\n  return cachedSearchConfig;",
+          "before": "    ...allowedBeforePolicy ? { allowedBeforePolicy } : {},\n    customProviders\n  };\n  return cachedSearchConfig;",
+          "after": "    ...allowedBeforePolicy ? { allowedBeforePolicy } : {},\n    ...piConfigAnthropicSearch.configEntry(raw),\n    customProviders\n  };\n  return cachedSearchConfig;",
           "count": 1
         },
         {
@@ -284,7 +284,7 @@
         },
         {
           "before": "    if (provider === \"firecrawl\") {\n      try {\n        if (isFirecrawlAvailable()) {\n          const ssrf = loadSsrfConfig();",
-          "after": "    if (provider === \"anthropic\") {\n      try {\n        const piConfigFetchConfig = getSearchConfig().anthropicSearch;\n        if (piConfigAnthropicSearch.fetchAvailable(options?.extensionContext, piConfigFetchConfig)) {\n          const anthropicResult = await piConfigAnthropicSearch.fetchPage(url, { signal }, options.extensionContext, piConfigFetchConfig);\n          if (anthropicResult) return withDeclaredLinks(anthropicResult);\n        }\n      } catch (err) {\n        if (isAbortError6(err)) return abortedResult(url);\n        piConfigAnthropicFetchError = errorMessage37(err);\n        if (isConfigParseError(err)) return parseErrorResult(piConfigAnthropicFetchError);\n      }\n      continue;\n    }\n    if (provider === \"firecrawl\") {\n      try {\n        if (isFirecrawlAvailable()) {\n          const ssrf = loadSsrfConfig();",
+          "after": "    if (provider === \"anthropic\") {\n      try {\n        const piConfigFetchConfig = getSearchConfig().anthropicSearch;\n        if (piConfigAnthropicSearch.fetchAvailable(options?.extensionContext, piConfigFetchConfig)) {\n          const anthropicResult = await piConfigAnthropicSearch.fetchPage(url, { signal }, options.extensionContext, piConfigFetchConfig);\n          if (anthropicResult) return withDeclaredLinks(anthropicResult);\n        }\n      } catch (err) {\n        if (isAbortError6(err)) return abortedResult(url);\n        piConfigAnthropicFetchError = errorMessage27(err);\n        if (isConfigParseError(err)) return parseErrorResult(piConfigAnthropicFetchError);\n      }\n      continue;\n    }\n    if (provider === \"firecrawl\") {\n      try {\n        if (isFirecrawlAvailable()) {\n          const ssrf = loadSsrfConfig();",
           "count": 1
         },
         {
@@ -293,8 +293,23 @@
           "count": 1
         },
         {
-          "before": "      const fetchResults = await fetchAllContent2(urlList, signal, fetchOptions(requestOptions, options.proxy));",
-          "after": "      const fetchResults = await fetchAllContent2(urlList, signal, { ...fetchOptions(requestOptions, options.proxy), extensionContext: ctx });",
+          "before": "      const fetchResults = await fetchAllContent2(urlList, signal, fetchOptions(requestOptions, options.proxy, call.extensionContext?.modelRegistry));",
+          "after": "      const fetchResults = await fetchAllContent2(urlList, signal, { ...fetchOptions(requestOptions, options.proxy, call.extensionContext?.modelRegistry), extensionContext: ctx });",
+          "count": 1
+        },
+        {
+          "before": "    SEARCH_PROVIDER_KINDS = {\n",
+          "after": "    SEARCH_PROVIDER_KINDS = {\n      anthropic: \"model\",\n",
+          "count": 1
+        },
+        {
+          "before": "    FETCH_PROVIDER_KINDS = {\n",
+          "after": "    FETCH_PROVIDER_KINDS = {\n      anthropic: \"model\",\n",
+          "count": 1
+        },
+        {
+          "before": "  if (localPath !== null) return extractLocalPDF(url, localPath, signal, options);",
+          "after": "  if (localPath !== null) return { url, title: \"\", content: \"\", error: \"Local PDF input is disabled in Pi. Use a file tool with workspace permissions.\" };",
           "count": 1
         }
       ]
