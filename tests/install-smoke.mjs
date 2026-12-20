@@ -49,6 +49,20 @@ await run(process.execPath,[path.join(root,'bin/launch.mjs'),'main','--version']
   assert.equal(gone.status,windows?9009:127,gone.stdout+gone.stderr);
   assert.match(gone.stderr,windows?/Node not found at .*Run install\.ps1 again/u:/không thấy Node tại .*Chạy lại installer/u);
 }
+// Cài lại không được đi qua thư mục đích đã bị thay bằng liên kết.
+if(process.platform!=='win32'){
+  for(const name of ['patches','runtimes/current/node_modules']){
+    const dir=path.join(root,name),outside=path.join(temporary,'outside');
+    fs.renameSync(dir,outside);
+    fs.symlinkSync(outside,dir,'dir');
+    const denied=spawnSync(process.execPath,args,{encoding:'utf8'});
+    assert.equal(denied.status,1);
+    assert.ok(denied.stderr.includes(dir),denied.stderr);
+    assert.ok(fs.lstatSync(dir).isSymbolicLink());
+    fs.unlinkSync(dir);
+    fs.renameSync(outside,dir);
+  }
+}
 // Model của các vai nằm thẳng trong file gốc: không tạo model-roles.json.
 const legacyPath=path.join(agentDir,'model-roles.json');
 assert.equal(fs.existsSync(legacyPath),false);
@@ -91,7 +105,7 @@ const typecheck=path.join(temporary,'typecheck');
 fs.cpSync(path.join(repo,'manifests','typecheck'),typecheck,{recursive:true});
 await run(process.execPath,[npmCli(),'ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:typecheck,timeout:npmTimeout()});
 const tsc=path.join(typecheck,'node_modules','typescript','bin','tsc');
-await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','retrieval-only-wire','claude-effort-wire','auto-mode-wire','rewind-session','rewind-hooks','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
+await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','retrieval-only-wire','claude-effort-wire','auto-mode-wire','permission-menu','rewind-session','rewind-hooks','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
 await run(process.execPath,[path.join(repo,'tests/config-integration.mjs'),root]);
 await run(process.execPath,[path.join(repo,'tests/agent-integration.mjs'),root]);
 // Cài lại gộp ba chiều file JSON cấu hình: base là mặc định lần cài trước, lưu riêng trong <root>/state/defaults.

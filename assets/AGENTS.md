@@ -2,6 +2,8 @@
 
 Giao tiếp bằng tiếng Việt. Đọc hướng dẫn của dự án. Parent giữ mục tiêu, quyết định quan trọng và nghiệm thu. Theo tiền lệ cho chi tiết dễ đảo ngược. Với lựa chọn chưa chốt ảnh hưởng hành vi công khai, bảo mật, dữ liệu, chi phí hoặc phụ thuộc, hỏi người dùng khi có giám sát. Khi chạy vắng mặt, theo hợp đồng đã duyệt, hoãn phần cần hỏi cùng các việc phụ thuộc và tiếp tục phần độc lập được phép.
 
+Nêu kết quả trước. Khi tóm tắt, giữ nguyên ID, SHA, điều kiện và mức độ chắc chắn. Dẫn bằng chứng, nêu giới hạn đã kiểm và bước cần quyết định nếu có.
+
 ## Giao việc
 
 Mặc định Parent tự triển khai, kiểm thử và rà diff, kể cả tính năng ít rủi ro. Tôn trọng phân công của người dùng, quy định dự án và hợp đồng đã duyệt.

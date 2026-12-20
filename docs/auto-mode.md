@@ -7,18 +7,18 @@
 | **Manual** | `⏸ manual mode on` | Như mode default của Claude Code: đọc, lệnh chỉ đọc và luật `allow` chạy ngay. Mọi thao tác khác, kể cả sửa file, đều hỏi bạn. Không gọi model nào để duyệt |
 | **Accept edits** | `⏵⏵ accept edits on` (xanh) | Như manual, nhưng sửa file và `mkdir`/`touch`/`rm`/`rmdir`/`mv`/`cp`/`sed -i` trong workspace chạy ngay (trừ đường dẫn được bảo vệ) |
 | **Auto** (mặc định) | `⏵⏵ auto mode on` (vàng) | Thao tác an toàn chạy ngay. Thao tác còn lại do bộ phân loại LLM hai giai đoạn duyệt, không hỏi người dùng: sàng lọc nhanh, rồi xét kỹ phần bị gắn cờ. Chỉ hỏi ở lần đầu đọc file ngoài workspace và khi `rm` vào đường dẫn quan trọng |
-| **Bypass** | `⏵⏵ bypass permissions on` (đỏ) | Chỉ có khi mở Pi với bypass. Không kiểm tra, trừ luật `deny`, luật `ask` và `rm` vào đường dẫn quan trọng (`/`, `~`, thư mục làm việc…) |
+| **Bypass** | `⏵⏵ bypass permissions on` (đỏ) | Bỏ qua bộ phân loại. Vẫn áp dụng luật `deny`, luật `ask` và kiểm tra thao tác xóa ở đường dẫn quan trọng. Xem [điều kiện chọn Bypass](#chọn-bypass). |
 
 ## Dùng
 
-- Mode đổi trong `/permissions` → Mode (manual, accept edits, auto, bypass). Khác Claude Code, không có phím tắt xoay vòng mode: `Shift+Tab` giữ chức năng gốc của Pi là đổi mức thinking. Bypass chỉ có trong danh sách khi phiên được mở với bypass: `--dangerously-skip-permissions`, `--permission-mode bypass`, `permissions.defaultMode: "bypass"` trong settings của bạn, hoặc `--allow-dangerously-skip-permissions` (chọn được bypass trong `/permissions` nhưng không bắt đầu ở đó). Lần đầu vào bypass hiện cảnh báo cần đồng ý; lựa chọn được nhớ, từ chối thì sang auto. Bypass bị bỏ qua khi chạy bằng root (trừ `IS_SANDBOX=1`) hoặc khi `permissions.disableBypassPermissionsMode` là `"disable"`.
+- `/permissions` và `/permission` mở cùng một menu. Chọn **Mode** ở phiên chính để đổi chế độ. Dòng dưới ô nhập hiển thị chế độ hiện tại.
 - `/add-dir <thư mục>` (như Claude Code) thêm thư mục làm việc: đọc tự do, sửa theo mode. Chọn **Yes, for this session** hoặc **Yes, and remember this directory** (lưu cho repo như luật "don't ask again"; bỏ trong `/permissions` → Rules → Saved for this project). Không đối số thì liệt kê thư mục làm việc. Khi mở: `pi --add-dir <thư mục>` (nhiều thư mục: nối bằng `:`, Windows `;`).
 - Mức thinking đổi bằng `Shift+Tab` (mặc định của Pi), `Alt+T` (như Option+T của Claude Code; trên macOS terminal cần gửi Option như Alt — WezTerm mặc định với Option trái) hoặc `/thinking`.
-- `/permissions` là menu duy nhất của cổng permission (thay `/auto-mode` cũ):
+- Mục **Mode** hiển thị chế độ đang dùng. Ví dụ khi phiên đang ở Auto, menu hiển thị như sau.
 
   ```
   Permissions · ⏵⏵ auto mode on
-  ├─ Mode: auto — change…        chọn manual / accept edits / auto / bypass (vào bypass vẫn qua cảnh báo)
+  ├─ Mode: auto — change…        chọn chế độ cho phiên hiện tại
   ├─ Classifier: <model> · <thinking>…
   │    tiêu đề: mode, model phân loại, timeout, số lần chặn, số luật
   │    └─ Change classifier model…   model đã đăng nhập → mức thinking; lưu settings.json, áp ngay
@@ -33,7 +33,17 @@
   - **Recently denied**: lệnh bị bộ phân loại, luật hoặc chính bạn (manual) chặn. Chọn một lệnh để duyệt cho **một lần thử lại** đúng lệnh đó; Pi được báo "Permission granted for: …".
   - **Test a command** hoặc `/permissions test <lệnh bash>`: chạy thử quyết định. Chỉ ở auto mode mới gọi bộ phân loại (có thể tốn token); manual, accept edits và bypass chỉ báo lệnh sẽ được hỏi hay chạy.
   - Không có UI, `/permissions` gửi trạng thái như mục Classifier qua thông báo của extension, như `/auto-mode` cũ (print/JSON của Pi không hiện thông báo).
-- Khởi động: `pi --permission-mode manual|acceptEdits|auto|bypass` hoặc `pi --dangerously-skip-permissions`; mặc định lấy từ `permissions.defaultMode` (installer đặt `auto`). Nhận cả tên của Claude Code: `default` là manual, `bypassPermissions` là bypass; giá trị khác là `auto`. Mode bypass không bao giờ được khôi phục từ phiên cũ hay settings của project.
+- Khi khởi động, Pi dùng `permissions.defaultMode` trong cấu hình người dùng (mặc định `auto`). Dùng `pi --permission-mode manual|acceptEdits|auto|bypass` để chọn cho phiên này. Pi cũng nhận `default` cho Manual và `bypassPermissions` cho Bypass. Giá trị `permissions.defaultMode` không hợp lệ sẽ dùng Auto.
+
+## Chọn Bypass
+
+- **Terminal (TUI)** hiển thị Bypass trong mục **Mode** nếu chính sách cho phép. Bạn có thể chọn ngay giữa phiên.
+- **RPC có giao diện** chỉ hiển thị Bypass nếu phiên đã yêu cầu Bypass khi khởi động, đã bật cờ `--allow-dangerously-skip-permissions` hoặc đang ở Bypass. Cờ này chỉ cho phép chọn trong menu.
+- **Khởi động ở Bypass** bằng `--permission-mode bypass`, `--dangerously-skip-permissions` hoặc đặt `permissions.defaultMode` thành `bypass` trong cấu hình người dùng. Pi không lấy Bypass từ phiên cũ hay cấu hình dự án.
+
+Pi từ chối vào Bypass khi `permissions.disableBypassPermissionsMode` là `true` hoặc `"disable"`, hoặc khi chạy bằng root mà không có `IS_SANDBOX=1`. Kiểm tra này áp dụng cả khi menu RPC hiển thị lựa chọn và khi bạn đã chấp thuận cảnh báo trước đó.
+
+Khi có giao diện, Pi yêu cầu xác nhận nếu chưa lưu chấp thuận. Nếu từ chối hoặc hủy, bạn giữ chế độ hiện tại khi đổi giữa phiên, hoặc ở Auto khi khởi động. Pi lưu chấp thuận trong `<stateDir>/state.json`, nên lần chọn tiếp theo có thể không hiện cảnh báo. Khi không có giao diện, yêu cầu Bypass lúc khởi động có hiệu lực ngay nếu chính sách cho phép.
 
 ## Manual và accept edits
 

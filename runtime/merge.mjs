@@ -130,8 +130,13 @@ function finishSet(path, value, added, removed, context) {
   return result;
 }
 
+const modelKeys = ['defaultProvider', 'defaultModel'];
 function mergeLeaf(path, base, next, current, context) {
   if (deepEqual(current, next)) return current;
+  if (context.customModel && path.length === 1 && modelKeys.includes(path[0]) && !deepEqual(next, base)) {
+    context.conflicts.push({path, current, next});
+    return current;
+  }
   if (deepEqual(current, base)) {
     // Người dùng chưa đổi giá trị này: nhận mặc định mới (kể cả khi mặc định mới bỏ khóa).
     context.changes.push(current === undefined ? {type: 'add', path, value: next}
@@ -179,8 +184,12 @@ function mergeNode(path, base, next, current, context) {
  * (danh sách file không có thì không thêm) và báo xung đột.
  */
 export function mergeConfig({base, next, current, settings = false, sets = settings ? SET_PATHS['settings.json'] : undefined}) {
+  // Provider và model xác định một lựa chọn. Không ghép hai nửa từ hai hồ sơ.
+  const customModel = sets === SET_PATHS['settings.json'] &&
+    modelKeys.every(key => typeof current?.[key] === 'string' && typeof base?.[key] === 'string') &&
+    modelKeys.some(key => current[key] !== base[key]);
   const run = keepSets => {
-    const context = {sets, keepSets, changes: [], conflicts: []};
+    const context = {sets, keepSets, customModel, changes: [], conflicts: []};
     return {value: mergeNode([], base, next, current, context), changes: context.changes, conflicts: context.conflicts};
   };
   const merged = run(false);

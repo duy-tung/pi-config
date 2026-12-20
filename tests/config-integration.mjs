@@ -219,7 +219,7 @@ async function check(name, fn) {
 }
 await check("single session exposes slash commands and only one model delegation system", async () => {
   const commands = session.extensionRunner.getRegisteredCommands().map(command => command.name);
-  for (const name of ["bg", "jobs", "logs", "kill", "rewind", "redo", "clear", "permissions", "claude-usage", "agents"])
+  for (const name of ["bg", "jobs", "logs", "kill", "rewind", "redo", "clear", "permission", "permissions", "claude-usage", "agents"])
     assert.ok(commands.includes(name), `Missing /${name}`);
   // /permissions là menu duy nhất của cổng permission (gộp /auto-mode cũ). Model của vai đổi trong /agents, không có /models.
   assert.ok(!commands.includes("models"), "/models đã gỡ");

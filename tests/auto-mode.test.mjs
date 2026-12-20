@@ -765,7 +765,7 @@ test("giới hạn chặn 3 liên tiếp / 20 tổng và duyệt một lần", (
   assert.equal(state.consumeApproval(key), false);
 });
 
-test("mode: bốn mode như Claude Code, bypass chỉ chọn được khi phiên mở với bypass", () => {
+test("mode: thứ tự bốn chế độ và bộ lọc hiển thị Bypass", () => {
   assert.deepEqual(MODES, ["manual", "acceptEdits", "bypass", "auto"]);
   assert.deepEqual(availableModes(true), MODES);
   assert.deepEqual(availableModes(false), ["manual", "acceptEdits", "auto"]);

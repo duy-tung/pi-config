@@ -8,10 +8,7 @@ import path from "node:path";
  */
 export type PermissionMode = "manual" | "acceptEdits" | "auto" | "bypass";
 
-/**
- * Thứ tự hiện trong /permissions → Mode, như vòng của Claude Code: manual → acceptEdits → bypass → auto. Bypass chỉ có
- * trong danh sách khi phiên được mở với bypass (cờ dòng lệnh hoặc defaultMode trong settings của người dùng).
- */
+/** Thứ tự trong /permissions → Mode. Menu quyết định có hiện Bypass hay không. */
 export const MODES: PermissionMode[] = ["manual", "acceptEdits", "bypass", "auto"];
 
 export function availableModes(bypassAvailable: boolean): PermissionMode[] {

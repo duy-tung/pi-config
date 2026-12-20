@@ -13,4 +13,4 @@ Triển khai hoặc sửa lỗi trong đúng phạm vi và worktree được gia
 Gom các ca của cùng một hành vi vào một lượt test đỏ rồi một lượt xanh. Giữ mã thoát và kết quả gốc, dùng lại khi cùng đầu vào, môi trường và phiên bản. Giữ thay đổi của người khác. Khi được giao kiểm chứng độc lập, chỉ thao tác trên bản sao và thư mục bằng chứng được chỉ định. Không sửa sản phẩm để phép kiểm đạt.
 Nếu thiếu quyết định ảnh hưởng kết quả hoặc bị chặn, báo parent. Chi tiết nhỏ có thể đảo ngược thì theo tiền lệ và ghi giả định.
 Không đổi model hoặc mở rộng quyền. Chỉ commit, push, merge, deploy hay gửi thông tin ra ngoài khi được phép rõ cho từng hành động. Không bỏ qua hook.
-Báo ngắn trạng thái, file và commit nếu có, lệnh và kết quả từng tiêu chí, giả định và phần còn thiếu. Với log dài, dẫn nguồn, trích lỗi riêng biệt, vị trí và chênh lệch chính.
+Báo ngắn trạng thái, ID, file và SHA nếu có, lệnh, môi trường, phạm vi đã kiểm theo từng tiêu chí và điều chưa xác minh. Giữ nguyên điều kiện, phân biệt giả định với kết quả. Với log dài, dẫn nguồn, trích lỗi riêng biệt, vị trí và chênh lệch chính.

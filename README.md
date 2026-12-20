@@ -39,7 +39,7 @@ Chạy `pi` để mở Claude Opus 5.5/high với toàn bộ công cụ. Các wo
 |---|---|
 | Shell job nền | `/bg --name "Dev server" npm run dev`, `/jobs`, `/logs`, `/kill` |
 | Rewind code/hội thoại | `Esc Esc`, `/rewind`, `/redo`; `/clear` mở phiên mới |
-| Permission | `/permissions` (đổi mode manual / accept edits / auto / [bypass], model phân loại, lệnh bị chặn, luật, `test <lệnh>`), `/add-dir` |
+| Permission | `/permissions` hoặc `/permission` mở cùng menu. Dùng `/add-dir` để thêm thư mục làm việc. |
 | Model và reasoning | `/model`, `/thinking`, `Shift+Tab` (hoặc `Alt+T`) đổi mức thinking |
 | Công cụ và giao diện | `/agents`, `/claude-usage`, `/open-tui` |
 
@@ -56,7 +56,9 @@ Permission (`pi-auto-mode`, extension của repo) có bốn mode như Claude Cod
 
 **Manual** (mode default của Claude Code) quyết định như auto nhưng hỏi bạn thay cho bộ phân loại, kể cả khi sửa file và đọc ngoài workspace (cho đọc cả thư mục tới hết phiên); không gọi model nào, không có UI thì chặn. Hộp hỏi có Yes; Yes, and don't ask again (lệnh shell lưu luật theo tiền tố cho repo, dùng chung mọi worktree, ngoài repo; sửa file thì chuyển sang accept edits); Yes, and switch to auto mode (lệnh shell); No (dừng lượt); No, and tell Pi what to do differently. **Accept edits** như manual nhưng sửa file và `mkdir`/`touch`/`rm`/`rmdir`/`mv`/`cp`/`sed -i` trong workspace chạy ngay.
 
-**Bypass** có thể chọn khi mở bằng `--dangerously-skip-permissions`, `--permission-mode bypass`, `--allow-dangerously-skip-permissions` hoặc khi `permissions.defaultMode` là `bypass`. Chế độ này bỏ qua bộ phân loại, vẫn giữ luật deny và ask. `rm` vào `/`, `~` hay thư mục làm việc thì hỏi bạn trước, ở auto và bypass có đếm ngược 2 phút. Không có lớp chặn riêng cho git phá huỷ: auto để bộ phân loại xét, manual hỏi, bypass chạy. Mode đổi trong `/permissions` (không có phím tắt; `Shift+Tab` là phím đổi mức thinking của Pi); `/add-dir` thêm thư mục làm việc. `/permissions` là menu duy nhất: đổi mode, model phân loại, xem trạng thái, duyệt lại lệnh bị chặn, xem luật và chạy thử một lệnh. Chi tiết: [docs/auto-mode.md](docs/auto-mode.md).
+Trong terminal, mở `/permissions` → **Mode** để chọn **Bypass** ngay trong phiên nếu chính sách cho phép. Với RPC, cần cho phép lựa chọn này từ lúc khởi động. Pi nhớ lần bạn chấp thuận cảnh báo, nhưng không tự bật Bypass cho phiên sau. Xem [cách chọn chế độ và giới hạn](docs/auto-mode.md#chọn-bypass).
+
+**Bypass** bỏ qua bộ phân loại nhưng vẫn áp dụng luật `deny` và `ask`. Khi `rm` nhắm vào `/`, `~` hoặc thư mục làm việc, Auto và Bypass đều hỏi bạn và chờ tối đa hai phút. Với lệnh Git có thể làm mất dữ liệu, Auto để bộ phân loại xét, Manual hỏi bạn và Bypass cho chạy nếu không vướng luật.
 
 Mọi model dùng context của catalog Pi (Opus 5.5 1M). Theme Rosé Pine Moon.
 
@@ -157,7 +159,7 @@ File JSON cấu hình trong agent directory, kể cả `settings.json` mà Pi gh
 - File role `agents/*.md` cũng được gộp: mỗi khóa frontmatter (`model`, `thinking`, `tools`...) là một giá trị, phần prompt là một giá trị. Sửa một dòng không làm file đứng yên; prompt mới vẫn vào được.
 - Installer in phần đã gộp và từng xung đột, backup file trước khi ghi lại; lần chạy không có gì mới thì không ghi gì.
 
-Model và thinking của từng vai nằm thẳng trong các file trên (`settings.json`, `agents/*.md`) và được gộp như mọi giá trị khác. `model-roles.json` của bản trước được chuyển vào backups ở lần cài đầu sau khi nâng cấp, giữ model đang chạy ([docs/models.md](docs/models.md#chuyển-từ-model-rolesjson)).
+Model và thinking của từng vai nằm thẳng trong các file trên (`settings.json`, `agents/*.md`) và được gộp khi cài lại. Nếu bạn đã đổi provider hoặc tên model chính so với lần cài trước, bộ cài giữ cả cặp `defaultProvider` và `defaultModel` để tránh ghép nhầm. `model-roles.json` của bản trước được chuyển vào backups ở lần cài đầu sau khi nâng cấp, giữ model đang chạy ([docs/models.md](docs/models.md#chuyển-từ-model-rolesjson)).
 
 Bản mới bỏ `pi-advisor-flow` khỏi runtime. Trước khi gỡ đường dẫn cũ, installer lưu bản sao `settings.json`. Cấu hình riêng của bạn được giữ theo [quy tắc chuyển đổi Advisor](docs/models.md#chuyển-từ-advisor).
 
