@@ -322,7 +322,7 @@ export default function piRewind(pi: ExtensionAPI) {
       if (edits && snapshotFailure) return blocked(snapshotFailure.reason);
       if (!current) return;
       if (edits) {
-        const file = resolveToolPath((event.input as { path?: unknown }).path, ctx.cwd);
+        const file = resolveToolPath((event.input as { path?: unknown }).path, ctx.cwd, event.toolName === "edit");
         if (!file) return;
         try {
           touch(file, event.toolName, () => capturer.capture(file));

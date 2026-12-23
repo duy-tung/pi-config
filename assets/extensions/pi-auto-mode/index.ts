@@ -19,7 +19,7 @@ import {
 } from "./lib/project-rules.ts";
 import * as text from "./lib/messages.ts";
 import { type CallFacts, decide, describeCall, filterDeniedGrep, type PolicyContext, SAFE_TOOLS, type ToolCall } from "./lib/policy.ts";
-import { piConfigPaths, resolveToolPath, temporaryRoots } from "./lib/paths.ts";
+import { piConfigPaths, resolveToolPath, temporaryRoots, toolPaths } from "./lib/paths.ts";
 import { buildSystemPrompt, DEFAULT_ALLOW, DEFAULT_ENVIRONMENT, DEFAULT_HARD_DENY, DEFAULT_SOFT_DENY, resolveSlots, userInstructions } from "./lib/prompt.ts";
 import { buildRuleSet, isPathRule } from "./lib/rules.ts";
 import type { ShellAnalysis } from "./lib/shell.ts";
@@ -556,11 +556,11 @@ export default function piAutoMode(pi: ExtensionAPI) {
     const pc = policyContext(ctx);
     if (!pc.rules.deny.some((rule) => !rule.negate && isPathRule(rule))) return event.content;
     const input = event.input as Record<string, unknown>;
-    const searchPath = resolveToolPath(input.path, ctx.cwd, pc.home ?? os.homedir()) ?? ctx.cwd;
+    const { paths } = toolPaths(input.path, ctx.cwd, pc.home ?? os.homedir());
     let removed = 0;
     const content = event.content.map((part) => {
       if (part.type !== "text") return part;
-      const filtered = filterDeniedGrep(part.text, searchPath, pc);
+      const filtered = filterDeniedGrep(part.text, paths.length ? paths : [ctx.cwd], pc);
       removed += filtered.removed;
       return { ...part, text: filtered.text };
     });

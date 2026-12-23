@@ -105,7 +105,7 @@ const typecheck=path.join(temporary,'typecheck');
 fs.cpSync(path.join(repo,'manifests','typecheck'),typecheck,{recursive:true});
 await run(process.execPath,[npmCli(),'ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:typecheck,timeout:npmTimeout()});
 const tsc=path.join(typecheck,'node_modules','typescript','bin','tsc');
-await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','retrieval-only-wire','claude-effort-wire','auto-mode-wire','permission-menu','rewind-session','rewind-hooks','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
+await run(process.execPath,['--test',...['extensions-typecheck','models','glm-wire','native-search-wire','retrieval-only-wire','claude-effort-wire','auto-mode-wire','permission-menu','rewind-session','rewind-hooks','tool-paths','subagent-markdown','quota-footer','patched-typecheck','model-roles','agent-models','extension-changelog'].map(name=>path.join(repo,`tests/${name}.test.mjs`))],{env:{...process.env,PI_CONFIG_TEST_ROOT:root,PI_CONFIG_TSC:tsc}});
 await run(process.execPath,[path.join(repo,'tests/config-integration.mjs'),root]);
 await run(process.execPath,[path.join(repo,'tests/agent-integration.mjs'),root]);
 // Cài lại gộp ba chiều file JSON cấu hình: base là mặc định lần cài trước, lưu riêng trong <root>/state/defaults.
@@ -183,10 +183,10 @@ assert.deepEqual([merged.doubleEscapeAction,merged.compaction,merged.defaultProj
 assert.ok(merged.extensions.filter(entry=>!entry.startsWith('-')).at(-1).endsWith('pi-auto-mode'));
 for(const name of ['mcp','codemode','tool-search'])assert.ok(merged.extensions.includes(`-builtin:${name}`),`thiếu -builtin:${name}`);
 const settingsDefault=readJson(settingsBase);
-assert.deepEqual([settingsDefault.defaultModel,settingsDefault.compaction,settingsDefault.permissions.deny.includes(gnupg)],['claude-opus-5-5',undefined,true]);
+assert.deepEqual([settingsDefault.defaultModel,settingsDefault.compaction,settingsDefault.permissions.deny.includes(gnupg)],['claude-opus-5-6',undefined,true]);
 assert.ok(reinstall.includes(`Đã gộp mặc định mới vào ${settingsPath}, giữ phần bạn đã sửa:`),reinstall);
 assert.ok(reinstall.includes(`  - thêm vào permissions.deny: ${gnupg}`),reinstall);
-assert.ok(reinstall.includes('  - xung đột: giữ giá trị của bạn cho defaultModel; mặc định mới là "claude-opus-5-5"'),reinstall);
+assert.ok(reinstall.includes('  - xung đột: giữ giá trị của bạn cho defaultModel; mặc định mới là "claude-opus-5-6"'),reinstall);
 assert.ok(reinstall.includes('  - doubleEscapeAction: "tree" → "none"'),reinstall);
 assert.ok(reinstall.includes('  - bỏ compaction (mặc định mới không còn khóa này)'),reinstall);
 assert.ok(reinstall.includes('  - xung đột: giữ giá trị của bạn cho defaultProjectTrust; mặc định mới đã bỏ khóa này'),reinstall);
@@ -209,7 +209,7 @@ assert.deepEqual(fs.readFileSync(auth),authBefore);
 // tools của worker. Cài lại chuyển model-roles.json vào backups và giữ model đang chạy.
 const modelRoles=await import(pathToFileURL(path.join(repo,'runtime','model-roles.mjs')).href);
 const claude={...modelRoles.loadModelDefaults(repo),researcher:{model:'anthropic/claude-sonnet-5-5',thinking:'max'},
-  worker:{model:'anthropic/claude-opus-5-5',thinking:'high'},reviewer:{model:'anthropic/claude-fable-5-1',thinking:'high'}};
+  worker:{model:'anthropic/claude-opus-5-6',thinking:'high'},reviewer:{model:'anthropic/claude-fable-5-1',thinking:'high'}};
 const legacyState=readJson(statePath);
 for(const [kind,name] of modelRoles.SUBAGENT_ROLES.map(role=>[role,path.join('agents',`${role}.md`)])){
   const file=path.join(agentDir,name),baseFile=defaultsOf(file);
@@ -289,7 +289,7 @@ assert.match(migrated,/Đã chuyển .*model-roles\.json vào .*: model giữ ng
 const backedUp=fs.readdirSync(path.join(root,'backups'),{recursive:true}).filter(name=>path.basename(String(name))==='model-roles.json');
 assert.equal(backedUp.length,1,'model-roles.json nằm trong backups');
 const frontmatter=role=>fs.readFileSync(path.join(agentDir,'agents',`${role}.md`),'utf8').split('\n---\n')[0];
-for(const [role,model,thinking] of [['worker','claude-opus-5-5','high'],['researcher','claude-sonnet-5-5','max'],['reviewer','claude-fable-5-1','high']]){
+for(const [role,model,thinking] of [['worker','claude-opus-5-6','high'],['researcher','claude-sonnet-5-5','max'],['reviewer','claude-fable-5-1','high']]){
   assert.match(frontmatter(role),new RegExp(`^model: anthropic/${model}\\nthinking: ${thinking}$`,'mu'),role);
 }
 assert.match(frontmatter('worker'),/^tools: "read, grep, find, ls, bash"$/mu);
@@ -319,11 +319,11 @@ assert.doesNotMatch(doctorModels.stdout,/advisor/iu);
 assert.ok(!fs.existsSync(path.join(agentDir,'agents','debugger.md')));
 // Model sai tên trong file role (pi-subagents sẽ lặng lẽ dùng model của parent): pi-doctor báo lỗi kèm chỗ đổi.
 const workerText=fs.readFileSync(workerPath,'utf8');
-fs.writeFileSync(workerPath,workerText.replace(/^model: .*$/mu,'model: anthropic/claude-opus-5-6'));
+fs.writeFileSync(workerPath,workerText.replace(/^model: .*$/mu,'model: anthropic/claude-opus-5-55'));
 const wrong=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
 fs.writeFileSync(workerPath,workerText);
 assert.equal(wrong.status,1,wrong.stdout+wrong.stderr);
-assert.match(wrong.stderr,/^worker: không có model anthropic\/claude-opus-5-6 trong catalog của Pi \(theo agents\/worker\.md; đổi bằng \/agents\)/mu);
+assert.match(wrong.stderr,/^worker: không có model anthropic\/claude-opus-5-55 trong catalog của Pi \(theo agents\/worker\.md; đổi bằng \/agents\)/mu);
 // Lần cài cuối không có gì mới: không ghi file cấu hình, base hay backup, không báo gộp.
 function snapshot(){
   const files={};

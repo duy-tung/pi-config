@@ -2,7 +2,7 @@
 
 [![Kiểm thử cài đặt](https://github.com/duy-tung/pi-config/actions/workflows/test.yml/badge.svg)](https://github.com/duy-tung/pi-config/actions/workflows/test.yml)
 
-Bộ cài **Pi 1.10.0** cho **macOS, Linux và Windows**: model theo vai trò, context riêng cho agent, native web search của Claude (không gửi truy vấn cho bên thứ ba), quota Claude trong footer, permission kiểu Claude Code (manual, accept edits, auto mode và bypass) và giao diện Rosé Pine. Không kèm skill nào. Dependency và bản vá được ghim để tái lập cấu hình.
+Bộ cài **Pi 1.11.0** cho **macOS, Linux và Windows**: model theo vai trò, context riêng cho agent, native web search của Claude (không gửi truy vấn cho bên thứ ba), quota Claude trong footer, permission kiểu Claude Code (manual, accept edits, auto mode và bypass) và giao diện Rosé Pine. Không kèm skill nào. Dependency và bản vá được ghim để tái lập cấu hình.
 
 ## Cài đặt
 
@@ -26,14 +26,14 @@ Chi tiết kiến trúc CPU, công cụ hệ thống và tùy chọn đường d
 
 ## Đăng nhập dịch vụ
 
-1. Chạy `pi`, dùng `/login` và chọn **Anthropic** (gói Pro/Max), hoặc đặt `ANTHROPIC_API_KEY`. Mọi vai mặc định là Claude: parent và worker Opus 5.5, researcher Sonnet 5.5, reviewer Fable 5.1, bộ phân loại của auto mode Sonnet 5.5. Xem [docs/claude-setup.md](docs/claude-setup.md).
+1. Chạy `pi`, dùng `/login` và chọn **Anthropic** (gói Pro/Max), hoặc đặt `ANTHROPIC_API_KEY`. Mọi vai mặc định là Claude: parent và worker Opus 5.6, researcher Sonnet 5.5, reviewer Fable 5.1, bộ phân loại của auto mode Sonnet 5.5. Xem [docs/claude-setup.md](docs/claude-setup.md).
 2. Tuỳ chọn: model của OpenCode Go (vd GLM) dùng được sau khi `/login` → **OpenCode Go** hoặc đặt `OPENCODE_API_KEY`.
 
 Một cấu hình Pi dùng auth của agent directory. Repo không chứa credential, token hay dữ liệu phiên của người dùng; không nhập key vào chat hoặc commit vào Git.
 
 ## Một phiên Pi, các slash command
 
-Chạy `pi` để mở Claude Opus 5.5/high với toàn bộ công cụ. Các workflow được điều khiển trong cùng phiên:
+Chạy `pi` để mở Claude Opus 5.6/high với toàn bộ công cụ. Các workflow được điều khiển trong cùng phiên:
 
 | Công việc | Lệnh |
 |---|---|
@@ -60,7 +60,7 @@ Trong terminal, mở `/permissions` → **Mode** để chọn **Bypass** ngay tr
 
 **Bypass** bỏ qua bộ phân loại nhưng vẫn áp dụng luật `deny` và `ask`. Khi `rm` nhắm vào `/`, `~` hoặc thư mục làm việc, Auto và Bypass đều hỏi bạn và chờ tối đa hai phút. Với lệnh Git có thể làm mất dữ liệu, Auto để bộ phân loại xét, Manual hỏi bạn và Bypass cho chạy nếu không vướng luật.
 
-Mọi model dùng context của catalog Pi (Opus 5.5 1M). Theme Rosé Pine Moon.
+Mọi model dùng context của catalog Pi (Opus 5.6 1M). Theme Rosé Pine Moon.
 
 ## Phiên dài và skill cài riêng
 
@@ -75,10 +75,10 @@ Pi dùng `Agent` của **@tintinweb/pi-subagents**:
 | Role | Model/effort | Phạm vi |
 |---|---|---|
 | `researcher` | Claude Sonnet 5.5/high | Đọc code trong workspace, tra docs/log/web và lịch sử git, thu thập bằng chứng; chỉ đọc (bash cho lệnh đọc) |
-| `worker` | Claude Opus 5.5/high | Triển khai và kiểm thử phần việc đã chốt; sửa lỗi: tái hiện, tìm nguyên nhân, sửa và kiểm hồi quy |
+| `worker` | Claude Opus 5.6/high | Triển khai và kiểm thử phần việc đã chốt; sửa lỗi: tái hiện, tìm nguyên nhân, sửa và kiểm hồi quy |
 | `reviewer` | Claude Fable 5.1/high | Review độc lập; chỉ đọc, bash để chạy diff, test và script thử |
 
-Parent Claude Opus 5.5/high giữ thiết kế, quyết định quan trọng và nghiệm thu cuối. Reviewer dùng Fable 5.1, khác model với worker.
+Parent Claude Opus 5.6/high giữ thiết kế, quyết định quan trọng và nghiệm thu cuối. Reviewer dùng Fable 5.1, khác model với worker.
 
 Bảng trên là cấu hình mặc định. Đổi model và thinking bằng giao diện có sẵn: phiên chính bằng `/model`, researcher/worker/reviewer trong `/agents` → Agent types → chọn vai → Model/Thinking. Muốn một vai dùng GLM thì đăng nhập OpenCode Go rồi đổi tại đây. Cài lại giữ giá trị bạn đã đổi. Xem [docs/models.md](docs/models.md). Model phân loại của auto mode (mặc định Claude Sonnet 5.5/low) không phải một vai: đổi trong `/permissions` → Classifier.
 
@@ -127,7 +127,7 @@ Kết quả có tên model và phiên bản gói. Lệnh không xuất nội dun
 
 | Thành phần | Phiên bản |
 |---|---|
-| Pi (`@earendil-works/pi-coding-agent`, `pi-ai`, `pi-agent-core`, `pi-tui`) | 1.10.0 |
+| Pi (`@earendil-works/pi-coding-agent`, `pi-ai`, `pi-agent-core`, `pi-tui`) | 1.11.0 |
 | `@tintinweb/pi-subagents` | 0.27.0 |
 | `@gotgenes/pi-anthropic-auth` | 3.9.0 |
 | `pi-web-access` | 0.49.0 |
@@ -136,7 +136,7 @@ Kết quả có tên model và phiên bản gói. Lệnh không xuất nội dun
 | `pi-open-tui` | 0.4.10 |
 | `@pi-archimedes/image-paste` | 2.16.0 |
 
-Các manifest và lockfile nằm trong [manifests](manifests). pi-background-tasks có peer range chưa gồm Pi 1.10.0 nên được đóng gói lại, chỉ bổ sung đúng phiên bản này vào metadata; source/integrity upstream và SHA256 tarball nằm trong manifest. Đây là cấu hình tương thích được kiểm thử bởi pi-config, không phải tuyên bố hỗ trợ của upstream. Bản vá tương thích có source hash, kết quả hash và điều kiện phiên bản tại [assets/patches.json](assets/patches.json). Quy trình nâng phiên bản (vendor, lockfile, tính lại checksum bản vá): [docs/upgrade.md](docs/upgrade.md).
+Các manifest và lockfile nằm trong [manifests](manifests). pi-background-tasks có peer range chưa gồm Pi 1.11.0 nên được đóng gói lại, chỉ bổ sung đúng phiên bản này vào metadata; source/integrity upstream và SHA256 tarball nằm trong manifest. Đây là cấu hình tương thích được kiểm thử bởi pi-config, không phải tuyên bố hỗ trợ của upstream. Bản vá tương thích có source hash, kết quả hash và điều kiện phiên bản tại [assets/patches.json](assets/patches.json). Quy trình nâng phiên bản (vendor, lockfile, tính lại checksum bản vá): [docs/upgrade.md](docs/upgrade.md).
 
 ## Quản lý cấu hình
 

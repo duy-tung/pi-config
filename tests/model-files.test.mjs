@@ -39,12 +39,12 @@ test('model đổi trong file gốc (/agents, /model) được giữ khi cài l�
   fs.writeFileSync(f.file('settings.json'), JSON.stringify(settings));
   // Bản phát hành mới đổi model mặc định của worker, reviewer và researcher.
   const next = withRoles({
-    worker: {model: 'anthropic/claude-opus-5-6'}, reviewer: {model: 'anthropic/claude-fable-5-2'}, researcher: {model: 'anthropic/claude-sonnet-5-6'},
+    worker: {model: 'anthropic/claude-opus-next'}, reviewer: {model: 'anthropic/claude-fable-5-2'}, researcher: {model: 'anthropic/claude-sonnet-5-6'},
   });
   const plans = reinstall(f, next);
   // worker: người dùng đã đổi cả model lẫn thinking, mặc định mới đổi model: giữ của người dùng, báo xung đột.
   assert.match(frontmatter(f, 'worker'), /^model: opencode-go\/glm-5\.3\nthinking: max$/mu);
-  assert.deepEqual(plans[worker].conflicts.map(item => [item.path, item.current, item.next]), [[['model'], 'opencode-go/glm-5.3', 'anthropic/claude-opus-5-6']]);
+  assert.deepEqual(plans[worker].conflicts.map(item => [item.path, item.current, item.next]), [[['model'], 'opencode-go/glm-5.3', 'anthropic/claude-opus-next']]);
   // reviewer chỉ sửa tools, researcher không sửa gì: nhận model mới.
   assert.match(frontmatter(f, 'reviewer'), /^model: anthropic\/claude-fable-5-2\nthinking: high\ntools: "read, bash"$/mu);
   assert.match(frontmatter(f, 'researcher'), /^model: anthropic\/claude-sonnet-5-6\nthinking: high$/mu);
@@ -90,9 +90,9 @@ test('chuyển đổi model-roles.json: ghi đè đang nằm trong file gốc đ
   fs.writeFileSync(f.statePath, JSON.stringify(migrated));
   const plans = reinstall(f);
   assert.match(frontmatter(f, 'reviewer'), /^model: anthropic\/claude-haiku-5-5\nthinking: high$/mu);
-  assert.match(frontmatter(f, 'worker'), /^model: anthropic\/claude-opus-5-5\nthinking: high$/mu);
+  assert.match(frontmatter(f, 'worker'), /^model: anthropic\/claude-opus-5-6\nthinking: high$/mu);
   const settings = readJson(f.file('settings.json'));
-  assert.deepEqual([settings.defaultModel, settings.defaultThinkingLevel], ['claude-opus-5-5', 'xhigh']);
+  assert.deepEqual([settings.defaultModel, settings.defaultThinkingLevel], ['claude-opus-5-6', 'xhigh']);
   assert.ok(settings.enabledModels.includes('anthropic/claude-haiku-5-5'), 'model người dùng đã chọn vẫn trong Ctrl+P');
   assert.ok(Object.values(plans).every(plan => !plan.conflicts.length), 'không xung đột');
   // Lần cài sau: base là mặc định mới, ghi đè vẫn là giá trị người dùng đã chọn.
@@ -116,7 +116,7 @@ test('model phân loại đổi trong /permissions: cài lại giữ giá trị 
   assert.deepEqual([kept.model, kept.stage2Reasoning], ['anthropic/claude-haiku-5-5', 'medium']);
   assert.equal(kept.jev, undefined, 'installer không còn ghi autoMode.jev');
   // Mặc định mới của installer đổi model phân loại: giữ của người dùng, báo xung đột kèm mặc định mới.
-  const moved = plan(value => ({...value, autoMode: {...value.autoMode, model: 'anthropic/claude-opus-5-5'}}));
+  const moved = plan(value => ({...value, autoMode: {...value.autoMode, model: 'anthropic/claude-opus-5-6'}}));
   assert.equal(JSON.parse(moved.content ?? fs.readFileSync(settingsFile, 'utf8')).autoMode.model, 'anthropic/claude-haiku-5-5');
-  assert.deepEqual(moved.conflicts.map(item => [item.path, item.current, item.next]), [[['autoMode', 'model'], 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-5']]);
+  assert.deepEqual(moved.conflicts.map(item => [item.path, item.current, item.next]), [[['autoMode', 'model'], 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-6']]);
 });

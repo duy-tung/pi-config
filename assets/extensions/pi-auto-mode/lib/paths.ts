@@ -6,21 +6,73 @@ import { fileURLToPath } from "node:url";
 /** Chuỗi bắt đầu bằng scheme URL (`https://`, `git+ssh://`); scheme ít nhất hai ký tự nên `C://` vẫn là đường dẫn. */
 export const URL_LIKE = /^[a-z][a-z0-9+.-]+:\/\//iu;
 
-const UNICODE_SPACES = /[  -   　]/gu;
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/gu;
 
-/** Cùng quy tắc resolveToCwd của tool read/write/edit của Pi: bỏ @, mở rộng ~, file://, khoảng trắng Unicode. */
+/**
+ * Các cách viết mà read, edit, grep, find và ls của Pi thử lần lượt tới khi thấy file (readCandidates trong
+ * path-utils.js của Pi, không được export): như được viết, tên ảnh chụp màn hình của macOS, dấu tách rời (NFD), dấu
+ * nháy cong, rồi lặp lại với khoảng trắng thường. tests/tool-paths.test.mjs so với Pi đang cài.
+ */
+function spellings(value: string): string[] {
+  const variants = (text: string) => {
+    const decomposed = text.normalize("NFD");
+    return [text, text.replace(/ (AM|PM)\./giu, "\u202F$1."), decomposed, text.replaceAll("'", "\u2019"), decomposed.replaceAll("'", "\u2019")];
+  };
+  return [...variants(value), ...variants(value.replace(UNICODE_SPACES, " "))];
+}
+
+/** Có mục ở đường dẫn này. Như Pi: không đọc được thì vẫn là có, tool dừng ở đó và báo lỗi. */
+function present(file: string): boolean {
+  try {
+    fs.lstatSync(file);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ENOENT";
+  }
+}
+
+/** Đường dẫn trong cwd, đúng như được viết: chỉ mở rộng ~ và file:// (resolveToCwd của Pi từ 1.11). */
 export function resolveToolPath(input: unknown, cwd: string, home = os.homedir()): string | undefined {
-  if (typeof input !== "string" || !input.trim()) return undefined;
-  let value = input.replace(UNICODE_SPACES, " ");
-  if (value.startsWith("@")) value = value.slice(1);
+  if (typeof input !== "string" || !input.length) return undefined;
+  return place(input, cwd, home);
+}
+
+function place(value: string, cwd: string, home: string): string {
   if (process.platform === "win32") {
     const drive = value.match(/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/iu);
-    if (drive && !value.startsWith("//")) value = `${drive[1].toUpperCase()}:\\${drive[2]?.replaceAll("/", "\\") ?? ""}`;
+    if (drive && !value.includes("\\")) value = `${drive[1].toUpperCase()}:\\${drive[2]?.replaceAll("/", "\\") ?? ""}`;
   }
   if (value === "~") value = home;
   else if (value.startsWith("~/") || (process.platform === "win32" && value.startsWith("~\\"))) value = path.join(home, value.slice(2));
   else if (value.startsWith("file://")) value = fileURLToPath(value);
   return path.resolve(cwd, value);
+}
+
+/**
+ * `paths`: đích thực tế của Pi 1.11 và của tool cũ còn bỏ @ đầu, đổi khoảng trắng Unicode thành dấu cách.
+ * `named`: mọi tên có thể được thử, kể cả khi chưa có file, để xét luật deny/ask và bảo vệ cấu hình.
+ * write không tra tên thay thế. Với file:// chỉ biến đổi tên sau khi giải mã URL.
+ */
+export function toolPaths(input: unknown, cwd: string, home = os.homedir(), lookup = true): { paths: string[]; named: string[] } {
+  if (typeof input !== "string" || !input.length) return { paths: [], named: [] };
+  const legacy = input.replace(/^@/u, "").replace(UNICODE_SPACES, " ");
+  const paths = new Set<string>(), named = new Set<string>();
+  for (const value of new Set([input, legacy])) {
+    if (!value) continue;
+    let name = value;
+    if (value.startsWith("file://")) {
+      try { name = fileURLToPath(value); } catch (error) {
+        // @file://... là tên thường của Pi 1.11, dù bỏ @ lại thành URL không hợp lệ với tool cũ.
+        if (value !== input) continue;
+        throw error;
+      }
+    }
+    const files = lookup ? spellings(name) : [name];
+    const candidates = [...new Set(files.map((file) => place(file, cwd, home)))];
+    for (const file of candidates) named.add(file);
+    paths.add((lookup ? candidates.find(present) : undefined) ?? candidates[0]);
+  }
+  return { paths: [...paths], named: [...named] };
 }
 
 function currentUser(): string | undefined {

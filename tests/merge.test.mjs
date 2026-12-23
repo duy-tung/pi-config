@@ -43,7 +43,7 @@ test('cài lại sau khi bỏ Jev: autoMode.jev mặc định cũ bị xoá, gi�
 });
 
 test('cài lại khi advisor thôi ghim executor: executor mặc định cũ bị xoá, executor người dùng ghim được giữ kèm báo xung đột', () => {
-  const base = {alwaysOn: true, executor: 'anthropic/claude-opus-5-5', advisor: 'anthropic/claude-fable-5-1', advisorEffort: 'high'};
+  const base = {alwaysOn: true, executor: 'anthropic/claude-opus-5-6', advisor: 'anthropic/claude-fable-5-1', advisorEffort: 'high'};
   const next = {alwaysOn: true, advisor: 'anthropic/claude-fable-5-1', advisorEffort: 'high'};
   const untouched = merge(base, next, structuredClone(base));
   assert.deepEqual(untouched.value, next);
@@ -181,7 +181,7 @@ test('mảng tập hợp: thêm mục mặc định mới vào cuối, bỏ mụ
 
 test('chưa có base: giữ mọi giá trị hiện có, thêm khóa và mục còn thiếu, báo giá trị khác mặc định mới', () => {
   const next = {
-    defaultModel: 'claude-opus-5-5', compaction: {enabled: true, keepRecentTokens: 20000},
+    defaultModel: 'claude-opus-5-6', compaction: {enabled: true, keepRecentTokens: 20000},
     permissions: {deny: ['Path(~/.ssh)', 'Path(~/.ssh/**)', 'Bash(sudo *)'], ask: ['Edit(x)']},
     extensions: ['/r/palette.ts', '/r/claude-usage', '/r/pi-auto-mode'], rewind: {retentionDays: 30},
   };
@@ -196,13 +196,13 @@ test('chưa có base: giữ mọi giá trị hiện có, thêm khóa và mục c
     permissions: {deny: ['Path(~/.ssh/*)', 'Bash(sudo *)', 'Path(~/mine)', 'Path(~/.ssh)', 'Path(~/.ssh/**)'], ask: ['Edit(x)']},
     extensions: ['-/r/palette.ts', '/r/palette.ts', '/home/u/x.ts', '/r/claude-usage', '/r/pi-auto-mode'], rewind: {retentionDays: 30},
   });
-  assert.deepEqual(result.conflicts, [{path: ['defaultModel'], current: 'glm-5.3', next: 'claude-opus-5-5'}]);
+  assert.deepEqual(result.conflicts, [{path: ['defaultModel'], current: 'glm-5.3', next: 'claude-opus-5-6'}]);
   const plan = reconcileJson({next: json(next), current: json(current), settings: true});
   assert.equal(plan.additive, true);
   assert.deepEqual(JSON.parse(plan.content), result.value);
   const report = describeMerge({file: '/a/settings.json', ...plan});
   assert.match(report[0], /^Chưa có mặc định của lần cài trước cho \/a\/settings\.json: giữ mọi giá trị hiện có/u);
-  assert.ok(report.includes('  - xung đột: giữ giá trị hiện có cho defaultModel; mặc định mới là "claude-opus-5-5"'), report.join('\n'));
+  assert.ok(report.includes('  - xung đột: giữ giá trị hiện có cho defaultModel; mặc định mới là "claude-opus-5-6"'), report.join('\n'));
 });
 
 test('chưa có base nhưng file chưa sửa: nhận nguyên mặc định mới', () => {
@@ -265,20 +265,20 @@ const role = ({model = 'opencode-go/glm-5.3', thinking = 'max', tools = '"read, 
   `---\nname: worker\ndescription: Viết code.\nmodel: ${model}\nthinking: ${thinking}\ntools: ${tools}\n---\n\n${prompt}\n`;
 
 test('file role: sửa dòng model không giữ cả file; prompt và khóa khác của bản mới vẫn vào', () => {
-  const base = role(), next = role({model: 'anthropic/claude-opus-5-5', prompt: 'Prompt v2.'});
+  const base = role(), next = role({model: 'anthropic/claude-opus-5-6', prompt: 'Prompt v2.'});
   // Người dùng đổi thinking và tools; bản mới đổi model (mặc định của bản phát hành) và prompt.
   const current = role({thinking: 'high', tools: '"read"'});
   const plan = reconcileRole({next, current, base});
-  assert.equal(plan.content, role({model: 'anthropic/claude-opus-5-5', thinking: 'high', tools: '"read"', prompt: 'Prompt v2.'}));
+  assert.equal(plan.content, role({model: 'anthropic/claude-opus-5-6', thinking: 'high', tools: '"read"', prompt: 'Prompt v2.'}));
   assert.deepEqual(plan.conflicts, []);
   assert.deepEqual(describeMerge({file: 'agents/worker.md', ...plan}), [
     'Đã gộp mặc định mới vào agents/worker.md, giữ phần bạn đã sửa:',
-    '  - model: "opencode-go/glm-5.3" → "anthropic/claude-opus-5-5"',
+    '  - model: "opencode-go/glm-5.3" → "anthropic/claude-opus-5-6"',
     '  - cập nhật phần prompt theo bản mới',
   ]);
   // Người dùng sửa prompt, bản mới cũng đổi prompt: giữ prompt của người dùng và báo; khóa khác vẫn gộp.
   const edited = reconcileRole({next, current: role({prompt: 'Prompt của tôi.'}), base});
-  assert.equal(edited.content, role({model: 'anthropic/claude-opus-5-5', prompt: 'Prompt của tôi.'}));
+  assert.equal(edited.content, role({model: 'anthropic/claude-opus-5-6', prompt: 'Prompt của tôi.'}));
   assert.deepEqual(describeMerge({file: 'w.md', ...edited}).at(-1),
     '  - xung đột: giữ phần prompt bạn đã sửa; bản mới cũng đổi phần này (muốn nhận bản mới: đổi tên file rồi cài lại)');
 });
@@ -291,9 +291,9 @@ test('file role: chưa sửa thì nhận bản mới; không đổi gì thì kh�
   assert.deepEqual(reconcileRole({next, current: next.replaceAll('\n', '\r\n'), base}), {changes: [], conflicts: []});
   // Chưa có base: file khớp checksum lần trước thì nhận bản mới; đã sửa thì giữ mọi giá trị hiện có, thêm khóa thiếu.
   assert.equal(reconcileRole({next, current: base, unedited: true}).content, next);
-  const additive = reconcileRole({next: next.replace('tools:', 'color: blue\ntools:'), current: role({model: 'anthropic/claude-opus-5-5'})});
+  const additive = reconcileRole({next: next.replace('tools:', 'color: blue\ntools:'), current: role({model: 'anthropic/claude-opus-5-6'})});
   assert.equal(additive.additive, true);
-  assert.equal(additive.content, role({model: 'anthropic/claude-opus-5-5'}).replace('\n---\n', '\ncolor: blue\n---\n'));
+  assert.equal(additive.content, role({model: 'anthropic/claude-opus-5-6'}).replace('\n---\n', '\ncolor: blue\n---\n'));
   assert.match(describeMerge({file: 'w.md', ...additive}).at(-1), /giữ phần prompt hiện có, khác bản mới/u);
   assert.deepEqual(reconcileRole({next, current: 'không có frontmatter', base}), {invalid: true, changes: [], conflicts: []});
 });

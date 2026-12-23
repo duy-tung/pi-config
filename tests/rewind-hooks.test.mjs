@@ -143,6 +143,19 @@ async function harness(t, { git = false } = {}) {
 const ASK_TREE = /^Rewind: also restore the code to this point\?/u;
 const ASK_FORK = /^Rewind: also restore the code to this point for the forked session\?/u;
 
+test("/tree khôi phục đúng tên cho write có @ và edit dùng tên thay thế", { skip: !root, timeout: 120000 }, async (t) => {
+  const h = await harness(t);
+  const name = "@bản\u3000nháp.txt";
+  await h.prompt("one", [write(name, "v1"), write("it’s.txt", "base")], done);
+  const edit = { type: "toolCall", id: `call-${sequence++}`, name: "edit",
+    arguments: { path: "it's.txt", edits: [{ oldText: "base", newText: "edited" }] } };
+  await h.prompt("two", [write(name, "v2"), edit], done);
+  assert.deepEqual([h.read(name), h.read("it’s.txt")], ["v2", "edited"]);
+  h.answers.push("Restore code and conversation");
+  await h.runtime().session.navigateTree(h.userEntries()[1].id, { summarize: false });
+  assert.deepEqual([h.read(name), h.read("it’s.txt")], ["v1", "base"]);
+});
+
 test("/tree tới prompt cũ hỏi khôi phục code; Never mind hủy điều hướng; Redo đưa code và hội thoại về; /rewind không hỏi lại", { skip: !root, timeout: 120000 }, async (t) => {
   const h = await harness(t);
   await h.prompt("one", [write("a.txt", "v1")], done);

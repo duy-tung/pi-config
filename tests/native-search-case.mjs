@@ -94,7 +94,7 @@ export async function checkNativeSearch({root, retrievalOnly = false}) {
     };
 
     if (retrievalOnly) {
-      await session.setModel(runtime.getModel("anthropic", "claude-opus-5-5"));
+      await session.setModel(runtime.getModel("anthropic", "claude-opus-5-6"));
       const invoke = (name, args) => session.extensionRunner.getToolDefinition(name).execute(
         "offline", args, new AbortController().signal, undefined, session.extensionRunner.createContext());
       requests.length = 0;
@@ -122,7 +122,7 @@ export async function checkNativeSearch({root, retrievalOnly = false}) {
     assert.match(text, /Pi is a minimal coding agent with extensions\./u);
     assert.match(text, /https:\/\/code\.example\/pi/u);
     // Model không tắt được thinking: tìm kiếm với effort thấp, shaping OAuth vẫn giữ effort.
-    await search("anthropic", "claude-opus-5-5");
+    await search("anthropic", "claude-opus-5-6");
     assert.equal(requests[0].body.thinking.type, "adaptive");
     assert.equal(requests[0].body.output_config.effort, "low");
     // pi-anthropic-auth >= 3.3.2 giữ system message effort theo lượt; Pi đặt nó theo reasoning "low" của request phụ.

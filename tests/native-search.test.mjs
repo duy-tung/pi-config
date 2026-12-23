@@ -47,7 +47,7 @@ test("anthropicSearch.modelForNonClaude: kiểm cấu hình, model khác Claude 
     hasConfiguredAuth: () => auth,
   };
   const config = { modelForNonClaude: "anthropic/claude-sonnet-5" };
-  const opus = { ...claude, id: "claude-opus-5-5" };
+  const opus = { ...claude, id: "claude-opus-5-6" };
   // Phiên Claude luôn tìm bằng chính model đó, kể cả khi có modelForNonClaude.
   assert.equal(searchModel({ model: opus, modelRegistry }, config), opus);
   assert.equal(api.available({ model: glm, modelRegistry }, undefined), false);

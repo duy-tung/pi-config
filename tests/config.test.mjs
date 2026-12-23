@@ -48,14 +48,14 @@ for (const platform of ["darwin", "linux", "win32"]) {
     const { p, options, json, profile, read, files } = fixture(platform);
     const name = "main";
     const expected = {
-      main: ["current", "anthropic", "claude-opus-5-5", "high", "rose-pine-moon"],
+      main: ["current", "anthropic", "claude-opus-5-6", "high", "rose-pine-moon"],
     };
     assert.ok(!files.some((file) => p.basename(file.path) === "profiles.json"));
     {
       const settings = json(p.join(profile.agentDir, "settings.json"));
       assert.deepEqual([profile.runtime, settings.defaultProvider, settings.defaultModel, settings.defaultThinkingLevel, settings.theme], expected[name]);
       assert.deepEqual(settings.modelThinkingLevels, {
-        "anthropic/claude-opus-5-5": "high", "anthropic/claude-fable-5-1": "high", "anthropic/claude-sonnet-5-5": "high",
+        "anthropic/claude-opus-5-6": "high", "anthropic/claude-fable-5-1": "high", "anthropic/claude-sonnet-5-5": "high",
       });
       assert.equal(settings.shellPath, options.shellPath);
       // pi-config không cài skill nào: skill quy trình và skill của công cụ đều do người dùng tự thêm.
@@ -70,10 +70,10 @@ for (const platform of ["darwin", "linux", "win32"]) {
       assert.ok(settings.packages.every((entry) => (typeof entry === "string" ? entry : entry.source).startsWith(p.join(options.root, "runtimes", profile.runtime, "node_modules"))));
       // Mọi model dùng context của catalog Pi (không sinh models.json). Message threads theo mặc định của Pi.
       assert.ok(!files.some((file) => file.path === p.join(profile.agentDir, "models.json")));
-      assert.deepEqual(settings.enabledModels, ["anthropic/claude-opus-5-5", "anthropic/claude-fable-5-1", "anthropic/claude-sonnet-5-5"]);
+      assert.deepEqual(settings.enabledModels, ["anthropic/claude-opus-5-6", "anthropic/claude-fable-5-1", "anthropic/claude-sonnet-5-5"]);
       if (name === "main") {
       const roles = {
-        researcher: ["anthropic/claude-sonnet-5-5", "high"], worker: ["anthropic/claude-opus-5-5", "high"],
+        researcher: ["anthropic/claude-sonnet-5-5", "high"], worker: ["anthropic/claude-opus-5-6", "high"],
         reviewer: ["anthropic/claude-fable-5-1", "high"],
       };
       for (const [role, [model, thinking]] of Object.entries(roles)) {
@@ -195,12 +195,12 @@ test("model mặc định đi tới mọi file gốc (settings, file role); mode
   const files = buildConfiguration({ root, agentDir, platform: "linux", home: "/home/dev", repoDir, modelDefaults });
   const read = (name) => files.find((entry) => entry.path === path.posix.join(agentDir, name)).content;
   const settings = JSON.parse(read("settings.json"));
-  assert.deepEqual([settings.defaultProvider, settings.defaultModel, settings.defaultThinkingLevel], ["anthropic", "claude-opus-5-5", "high"]);
-  assert.deepEqual(settings.enabledModels, ["anthropic/claude-opus-5-5", "anthropic/claude-fable-5-1", "anthropic/claude-sonnet-5-5"]);
+  assert.deepEqual([settings.defaultProvider, settings.defaultModel, settings.defaultThinkingLevel], ["anthropic", "claude-opus-5-6", "high"]);
+  assert.deepEqual(settings.enabledModels, ["anthropic/claude-opus-5-6", "anthropic/claude-fable-5-1", "anthropic/claude-sonnet-5-5"]);
   assert.deepEqual(CLASSIFIER, { model: "anthropic/claude-sonnet-5-5", stage2Reasoning: "low" });
   assert.deepEqual([settings.autoMode.model, settings.autoMode.stage2Reasoning, settings.autoMode.jev], ["anthropic/claude-sonnet-5-5", "low", undefined]);
   const frontmatter = (role) => read(`agents/${role}.md`).split("\n---\n")[0];
-  assert.match(frontmatter("worker"), /^model: anthropic\/claude-opus-5-5\nthinking: high$/mu);
+  assert.match(frontmatter("worker"), /^model: anthropic\/claude-opus-5-6\nthinking: high$/mu);
   assert.match(frontmatter("reviewer"), /^model: anthropic\/claude-fable-5-1\nthinking: high$/mu);
   assert.match(frontmatter("researcher"), /^model: anthropic\/claude-sonnet-5-5\nthinking: high$/mu);
   // Model của từng vai đổi thẳng trong file gốc (/model, /agents): không còn lớp cấu hình hay lệnh riêng.

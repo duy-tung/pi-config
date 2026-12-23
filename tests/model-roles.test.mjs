@@ -18,8 +18,8 @@ const withRoles = changes => Object.fromEntries(ROLES.map(name => [name, {...def
 test('mặc định đặt đủ model và thinking hợp lệ cho mọi vai; mỗi vai có chỗ đổi', () => {
   assert.deepEqual(Object.keys(defaults), ROLES);
   assert.deepEqual(table(defaults), {
-    main: 'anthropic/claude-opus-5-5 high', researcher: 'anthropic/claude-sonnet-5-5 high',
-    worker: 'anthropic/claude-opus-5-5 high', reviewer: 'anthropic/claude-fable-5-1 high',
+    main: 'anthropic/claude-opus-5-6 high', researcher: 'anthropic/claude-sonnet-5-5 high',
+    worker: 'anthropic/claude-opus-5-6 high', reviewer: 'anthropic/claude-fable-5-1 high',
   });
   for (const name of ROLES) {
     assert.deepEqual(Object.keys(defaults[name]), ['model', 'thinking'], name);
@@ -34,28 +34,28 @@ test('mặc định đặt đủ model và thinking hợp lệ cho mọi vai; m�
 test('giá trị cho từng file gốc: phiên chính, file role, danh sách model', () => {
   const values = nativeValues(defaults);
   assert.deepEqual(values.settings, {
-    defaultProvider: 'anthropic', defaultModel: 'claude-opus-5-5', defaultThinkingLevel: 'high',
-    modelThinkingLevels: {'anthropic/claude-opus-5-5': 'high', 'anthropic/claude-fable-5-1': 'high', 'anthropic/claude-sonnet-5-5': 'high'},
-    enabledModels: ['anthropic/claude-opus-5-5', 'anthropic/claude-fable-5-1', 'anthropic/claude-sonnet-5-5'],
+    defaultProvider: 'anthropic', defaultModel: 'claude-opus-5-6', defaultThinkingLevel: 'high',
+    modelThinkingLevels: {'anthropic/claude-opus-5-6': 'high', 'anthropic/claude-fable-5-1': 'high', 'anthropic/claude-sonnet-5-5': 'high'},
+    enabledModels: ['anthropic/claude-opus-5-6', 'anthropic/claude-fable-5-1', 'anthropic/claude-sonnet-5-5'],
   });
-  assert.deepEqual(values.subagents.worker, {model: 'anthropic/claude-opus-5-5', thinking: 'high'});
-  const custom = nativeValues(withRoles({main: {thinking: 'xhigh'}, reviewer: {model: 'anthropic/claude-opus-5-5'}}));
+  assert.deepEqual(values.subagents.worker, {model: 'anthropic/claude-opus-5-6', thinking: 'high'});
+  const custom = nativeValues(withRoles({main: {thinking: 'xhigh'}, reviewer: {model: 'anthropic/claude-opus-5-6'}}));
   // Model dùng chung chỉ xuất hiện một lần, phiên chính đứng đầu và giữ thinking của phiên chính.
-  assert.deepEqual(custom.settings.enabledModels, ['anthropic/claude-opus-5-5', 'anthropic/claude-sonnet-5-5']);
-  assert.equal(custom.settings.modelThinkingLevels['anthropic/claude-opus-5-5'], 'xhigh');
+  assert.deepEqual(custom.settings.enabledModels, ['anthropic/claude-opus-5-6', 'anthropic/claude-sonnet-5-5']);
+  assert.equal(custom.settings.modelThinkingLevels['anthropic/claude-opus-5-6'], 'xhigh');
 });
 
 test('frontmatter của file role: đặt model/thinking, giữ phần còn lại, thêm khi thiếu, CRLF', () => {
   const text = role('opencode-go/glm-5.3', 'max');
   assert.equal(setRoleModel(text, {model: 'opencode-go/glm-5.3', thinking: 'max'}), text);
-  assert.equal(setRoleModel(text, {model: 'anthropic/claude-opus-5-5', thinking: 'high'}), role('anthropic/claude-opus-5-5', 'high'));
+  assert.equal(setRoleModel(text, {model: 'anthropic/claude-opus-5-6', thinking: 'high'}), role('anthropic/claude-opus-5-6', 'high'));
   const bare = '---\nname: worker\ndescription: Viết code.\ntools: "read, bash"\n---\n\nPrompt của role.\n';
   assert.equal(setRoleModel(bare, {model: 'opencode-go/glm-5.3', thinking: 'max'}), text);
   assert.equal(setRoleModel(text.replaceAll('\n', '\r\n'), {model: 'opencode-go/glm-5.3', thinking: 'max'}), text);
   // Dòng đã có (kể cả do người dùng dời chỗ) được sửa tại chỗ; dòng còn thiếu thêm ngay sau dòng kia.
   const moved = '---\nname: worker\ntools: read\nmodel: opencode-go/glm-5.3\n---\nPrompt.\n';
-  assert.equal(setRoleModel(moved, {model: 'anthropic/claude-opus-5-5', thinking: 'high'}),
-    '---\nname: worker\ntools: read\nmodel: anthropic/claude-opus-5-5\nthinking: high\n---\nPrompt.\n');
+  assert.equal(setRoleModel(moved, {model: 'anthropic/claude-opus-5-6', thinking: 'high'}),
+    '---\nname: worker\ntools: read\nmodel: anthropic/claude-opus-5-6\nthinking: high\n---\nPrompt.\n');
   assert.deepEqual(roleModel(text), {model: 'opencode-go/glm-5.3', thinking: 'max'});
   assert.deepEqual(splitRole(text).fields, {name: 'worker', description: 'Viết code.', model: 'opencode-go/glm-5.3', thinking: 'max', tools: '"read, bash"'});
   for (const bad of ['Không có frontmatter', '---\nname: a\n  tiếp dòng\n---\n', '---\nname: a\nname: b\n---\n']) {
@@ -71,14 +71,14 @@ test('giá trị đang có hiệu lực theo file gốc: advisor.json cũ không
   const write = (name, value) => fs.writeFileSync(path.join(agentDir, name), typeof value === 'string' ? value : JSON.stringify(value));
   fs.mkdirSync(path.join(agentDir, 'agents'));
   write('settings.json', {...values.settings, defaultModel: 'claude-sonnet-5-5', autoMode: {model: 'anthropic/claude-haiku-4-5'}});
-  write('advisor.json', {executor: 'anthropic/claude-opus-5-5', executorEffort: 'low', alwaysOn: true});
+  write('advisor.json', {executor: 'anthropic/claude-opus-5-6', executorEffort: 'low', alwaysOn: true});
   for (const [name, value] of Object.entries(values.subagents)) write(`agents/${name}.md`, role(value.model, value.thinking));
   const effective = effectiveModelRoles(agentDir);
   assert.deepEqual(effective.main, {model: 'anthropic/claude-sonnet-5-5', thinking: 'high', file: 'settings.json'});
-  write('settings.json', {...values.settings, modelThinkingLevels: {'anthropic/claude-opus-5-5':'low'}});
+  write('settings.json', {...values.settings, modelThinkingLevels: {'anthropic/claude-opus-5-6':'low'}});
   assert.equal(effectiveModelRoles(agentDir).main.thinking, 'low');
   assert.deepEqual(Object.keys(effective), ROLES);
-  assert.deepEqual(effective.worker, {model: 'anthropic/claude-opus-5-5', thinking: 'high', file: 'agents/worker.md'});
+  assert.deepEqual(effective.worker, {model: 'anthropic/claude-opus-5-6', thinking: 'high', file: 'agents/worker.md'});
 });
 
 test('chuyển đổi model-roles.json: base mới mang model mặc định thuần, giữ phần còn lại của base', () => {
