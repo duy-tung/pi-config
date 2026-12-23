@@ -148,11 +148,26 @@ test("giới hạn dung lượng kho: xóa blob lâu không dùng nhất, giữ 
   }
 });
 
-test("đường dẫn tool giống resolveToCwd của Pi", () => {
-  assert.equal(resolveToolPath("@src/a.ts", "/w"), path.resolve("/w/src/a.ts"));
-  assert.equal(resolveToolPath("~/x", "/w"), path.join(os.homedir(), "x"));
-  assert.equal(resolveToolPath("/abs/y", "/w"), path.resolve("/abs/y"));
-  assert.equal(resolveToolPath(42, "/w"), undefined);
+test("chụp đúng file mà tool của Pi ghi: write theo tên được viết, edit theo tên có thật", () => {
+  const { work, cleanup } = sandbox();
+  const write = (input) => resolveToolPath(input, work), edit = (input) => resolveToolPath(input, work, true);
+  try {
+    assert.equal(write("~/x"), path.join(os.homedir(), "x"));
+    assert.equal(write("/abs/y"), path.resolve("/abs/y"));
+    assert.equal(write(42), undefined);
+    // Từ Pi 1.11, `@` và khoảng trắng Unicode là một phần của tên.
+    for (const name of ["@types/a.d.ts", "a\u3000b.md"]) assert.equal(write(name), path.join(work, name));
+    // edit thử lại với khoảng trắng thường và dấu nháy cong khi không có file đúng tên; write thì tạo file mới.
+    for (const [typed, real] of [["a\u00a0b.md", "a b.md"], ["it's.md", "it\u2019s.md"]]) {
+      assert.equal(edit(typed), path.join(work, typed));
+      fs.writeFileSync(path.join(work, real), "");
+      assert.deepEqual([edit(typed), write(typed)], [path.join(work, real), path.join(work, typed)]);
+      fs.writeFileSync(path.join(work, typed), "");
+      assert.equal(edit(typed), path.join(work, typed));
+    }
+  } finally {
+    cleanup();
+  }
 });
 
 test("mục tiêu khôi phục theo thuật toán checkpoint của Claude Code", () => {

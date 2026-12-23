@@ -47,6 +47,48 @@ function context(ws, overrides = {}) {
 
 const bash = (command) => ({ toolName: "bash", input: { command } });
 
+test("luật đường dẫn xét mọi file mà tool có thể mở: tên được viết, tên Pi thử lại và tên bỏ @ của tool khác", () => {
+  const ws = workspace();
+  try {
+    const deny = ["Path(~/.aws/**)", "Path(@private/**)", "Path(it\u2019s-secret.txt)", "Path(ghi chú mật.md)"];
+    const pc = context(ws, { rules: buildRuleSet([], [], deny), outsideReadsAccepted: true });
+    const kind = (toolName, file, over = pc) => decide({ toolName, input: { path: file } }, over).kind;
+    for (const tool of ["read", "edit", "write", "grep", "find", "ls"]) {
+      // pi-agent dùng chung cổng này, tool của nó (pi-durable) vẫn bỏ @ đầu; với Pi 1.11 thì @ là một phần của tên.
+      assert.equal(kind(tool, "@~/.aws/credentials"), "deny", tool);
+      assert.equal(kind(tool, "@private/key"), "deny", tool);
+      assert.equal(kind(tool, "ghi\u00a0chú\u00a0mật.md"), "deny", tool);
+    }
+    // Cách viết Pi thử lại khi không thấy file; write tạo đúng tên được viết nên không tính.
+    for (const tool of ["read", "edit", "grep"]) assert.equal(kind(tool, "it's-secret.txt"), "deny", tool);
+    assert.equal(kind("write", "it's-secret.txt"), "allow");
+    // Đích ghi phải nằm trong workspace theo cả hai cách hiểu.
+    assert.equal(kind("write", `@${ws.home}/other/x.txt`), "classify");
+    assert.equal(kind("write", `@${path.join(ws.home, ".pi", "agent", "settings.json")}`), "classify");
+    assert.ok(describeCall({ toolName: "edit", input: { path: `@${path.join(ws.home, ".pi", "agent", "settings.json")}` } }, pc).writesSelf);
+    const strict = { ...pc, blockOutsideReads: true };
+    assert.equal(kind("read", `@${ws.home}/other/x.txt`, strict), "deny");
+    // Đường dẫn thường trong workspace không bị hỏi thêm.
+    for (const file of ["@types/global.d.ts", "src/a b.ts", "tài liệu/it's.md", "a\u3000b.md"]) {
+      for (const tool of ["read", "edit", "write"]) assert.equal(kind(tool, file, strict), "allow", `${tool} ${file}`);
+    }
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test("lọc kết quả grep theo cả thư mục đúng tên và cách hiểu bỏ @", () => {
+  const ws = workspace();
+  try {
+    const pc = context(ws, { rules: buildRuleSet([], [], ["Path(@src/a.txt)", "Path(src/b.txt)"]) });
+    const { paths } = describeCall({ toolName: "grep", input: { path: "@src" } }, pc);
+    assert.deepEqual(paths, [path.join(ws.cwd, "@src"), path.join(ws.cwd, "src")]);
+    assert.deepEqual(filterDeniedGrep("a.txt:1: A\nb.txt:2: B\nc.txt:3: C", paths, pc), { text: "c.txt:3: C", removed: 2 });
+  } finally {
+    ws.cleanup();
+  }
+});
+
 test("cấu hình của Pi: settings, phím tắt, extension, mcp.json và models.json; ghi vào đó không đi lối nhanh và không có \"don't ask again\"", () => {
   const ws = workspace();
   try {

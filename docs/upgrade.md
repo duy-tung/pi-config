@@ -58,6 +58,7 @@ Khi nâng phiên bản giao diện, thử trên bản cài tạm đã bỏ từn
 
 - `npm run check`, `npm test` (gồm `patched-typecheck`: bản vá không thêm lỗi kiểu), `npm run smoke` (cài thật với provider giả).
 - Rà breaking change trong CHANGELOG của Pi và từng package: API extension, tên tool, sự kiện, cấu hình mặc định.
+- Khi nâng Pi, `tests/tool-paths.test.mjs` trong smoke đối chiếu đường dẫn cổng quyền và rewind với `core/tools/path-utils.js` của Pi. Nếu luật đổi, rà `lib/paths.ts` của cả hai extension; cổng quyền còn phải xét cách hiểu của tool cũ bỏ `@` đầu.
 - Rà thay đổi dạng request tới Anthropic (`pi-ai/dist/api/anthropic-messages.js`): pi-anthropic-auth shape request qua `onPayload`, nên phần Pi sửa sau bước đó (vd message threads bỏ `system` ở lượt sau) không còn shaping; từ 3.6.0 pi-anthropic-auth gắn lại billing header cho lượt đó ở tầng transport. `tests/claude-effort-wire.test.mjs` kiểm ba lượt liên tiếp; thay đổi như vậy cần một phiên thật vài lượt (xem header `anthropic-ratelimit-unified-*`) trước khi để mặc định.
 - Changelog của package: Pi hiện mọi mục có số lớn hơn phiên bản đã xem rồi ghi lại phiên bản đang cài, nên một mục đánh số cao hơn phiên bản đang cài sẽ hiện ở mọi phiên mới. `tests/extension-changelog.test.mjs` (chạy trong smoke) bắt trường hợp này. Kiểm tra xem upstream đã bỏ mục sai chưa trước khi thêm bản vá.
 - Cập nhật bảng phiên bản và đoạn về vendor trong README; `THIRD_PARTY_NOTICES.md` khi thêm/bỏ package hoặc vendor; `AGENTS.md` của repo và `docs/` khi hành vi đổi.

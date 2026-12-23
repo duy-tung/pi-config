@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { type PermissionMode, prompts } from "./config.ts";
 import {
-  bareRepositoryAbove, containsSelfProtected, criticalPathReason, insideAny, insideTemporary, isSelfProtected, protectedReason, resolveShellPath, resolveToolPath, temporaryRoots, URL_LIKE,
+  bareRepositoryAbove, containsSelfProtected, criticalPathReason, insideAny, insideTemporary, isSelfProtected, protectedReason, resolveShellPath, temporaryRoots, toolPaths, URL_LIKE,
 } from "./paths.ts";
 import { commandDirs, detectPowerShellRisks, detectRisks, writeRisk } from "./risks.ts";
 import { type DeniedPath, denies, searchReadPaths } from "./read-scope.ts";
@@ -209,17 +209,18 @@ export function describeCall(call: ToolCall, pc: PolicyContext): CallFacts {
     };
   }
   if (READ_TOOLS.has(toolName)) {
-    const file = resolveToolPath(input.path, pc.cwd, home) ?? pc.cwd;
-    return { kind: "read", paths: [file], summary, target: { toolName, paths: [file] } };
+    const { paths, named } = toolPaths(input.path, pc.cwd, home);
+    if (!paths.length) return { kind: "read", paths: [pc.cwd], summary, target: { toolName, paths: [pc.cwd] } };
+    return { kind: "read", paths, summary, target: { toolName, paths: named } };
   }
   if (WRITE_TOOLS.has(toolName)) {
-    const file = resolveToolPath(input.path, pc.cwd, home);
-    const paths = file ? [file] : [];
+    const { paths, named } = toolPaths(input.path, pc.cwd, home, toolName === "edit");
     // Như đích ghi của lệnh shell: file khởi động, autostart, git hook, đường dẫn hệ thống (phiên mở ở HOME vẫn bị xét).
-    const risk = file ? writeRisk(file, { cwd: pc.cwd, home, roots: pc.roots, tempRoots: pc.tempRoots ?? temporaryRoots() }) : undefined;
+    const risks = paths.map((file) => writeRisk(file, { cwd: pc.cwd, home, roots: pc.roots, tempRoots: pc.tempRoots ?? temporaryRoots() }))
+      .filter((risk) => risk !== undefined);
     return {
-      kind: "write", paths, summary, writesSelf: paths.some((item) => isSelfProtected(item, pc.selfPaths)), risks: risk ? [risk] : [],
-      target: { toolName, paths },
+      kind: "write", paths, summary, writesSelf: named.some((item) => isSelfProtected(item, pc.selfPaths)), risks: [...new Set(risks)],
+      target: { toolName, paths: named },
     };
   }
   if (toolName === "fetch_content" || toolName === "web_search" || toolName === "source_check") {
@@ -335,13 +336,14 @@ export function deniedPath(toolName: string, pc: PolicyContext, home = pc.home ?
  * Dòng có dạng "<đường dẫn>:<dòng>: nội dung" hoặc "<đường dẫn>-<dòng>- ngữ cảnh" (tools/grep.js của Pi), đường
  * dẫn tương đối với thư mục tìm.
  */
-export function filterDeniedGrep(text: string, searchPath: string, pc: PolicyContext): { text: string; removed: number } {
+export function filterDeniedGrep(text: string, searchPath: string | string[], pc: PolicyContext): { text: string; removed: number } {
   const denied = deniedPath("grep", pc);
+  const roots = typeof searchPath === "string" ? [searchPath] : searchPath;
   const cache = new Map<string, boolean>();
   const isDenied = (relative: string) => {
     let hit = cache.get(relative);
     if (hit === undefined) {
-      const candidates = [path.resolve(searchPath, relative), path.resolve(path.dirname(searchPath), relative)];
+      const candidates = roots.flatMap((root) => [path.resolve(root, relative), path.resolve(path.dirname(root), relative)]);
       hit = candidates.some((file) => !!denies(file, denied));
       cache.set(relative, hit);
     }
@@ -423,14 +425,13 @@ export function decide(call: ToolCall, pc: PolicyContext, facts = describeCall(c
       return classify();
     }
     case "write": {
-      const file = facts.paths[0];
-      if (!file) {
+      if (!facts.paths.length) {
         notes.push("the target path is missing");
         return classify();
       }
-      const guarded = protectedReason(file, pc.roots);
+      const guarded = facts.paths.map((file) => protectedReason(file, pc.roots)).find(Boolean);
       if (guarded) notes.push(`writes ${guarded}`);
-      else if (!insideAny(pc.roots, file)) notes.push("writes outside the working directory");
+      else if (!facts.paths.every((file) => insideAny(pc.roots, file))) notes.push("writes outside the working directory");
       // Manual (mode default của Claude Code) hỏi cả khi sửa file trong workspace; acceptEdits và auto cho chạy ngay, trừ
       // đích có rủi ro (bước 4).
       else if (pc.mode !== "manual" && !facts.risks?.length) return { kind: "allow", via: "workspace edit" };
