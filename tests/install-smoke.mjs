@@ -319,11 +319,11 @@ assert.doesNotMatch(doctorModels.stdout,/advisor/iu);
 assert.ok(!fs.existsSync(path.join(agentDir,'agents','debugger.md')));
 // Model sai tên trong file role (pi-subagents sẽ lặng lẽ dùng model của parent): pi-doctor báo lỗi kèm chỗ đổi.
 const workerText=fs.readFileSync(workerPath,'utf8');
-fs.writeFileSync(workerPath,workerText.replace(/^model: .*$/mu,'model: anthropic/claude-opus-5-6'));
+fs.writeFileSync(workerPath,workerText.replace(/^model: .*$/mu,'model: anthropic/claude-opus-5-55'));
 const wrong=spawnSync(process.execPath,[path.join(root,'bin/launch.mjs'),'doctor'],{encoding:'utf8'});
 fs.writeFileSync(workerPath,workerText);
 assert.equal(wrong.status,1,wrong.stdout+wrong.stderr);
-assert.match(wrong.stderr,/^worker: không có model anthropic\/claude-opus-5-6 trong catalog của Pi \(theo agents\/worker\.md; đổi bằng \/agents\)/mu);
+assert.match(wrong.stderr,/^worker: không có model anthropic\/claude-opus-5-55 trong catalog của Pi \(theo agents\/worker\.md; đổi bằng \/agents\)/mu);
 // Lần cài cuối không có gì mới: không ghi file cấu hình, base hay backup, không báo gộp.
 function snapshot(){
   const files={};
