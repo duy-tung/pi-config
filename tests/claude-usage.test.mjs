@@ -149,7 +149,7 @@ test("claude-usage tự đọc quota khi phiên có UI dùng Claude, dừng khi 
   t.after(() => { globalThis.fetch = originalFetch; });
   const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve)); };
   const advance = async (ms) => { t.mock.timers.tick(ms); await settle(); };
-  const claude = { provider: "anthropic", id: "claude-opus-5-5" };
+  const claude = { provider: "anthropic", id: "claude-opus-5-6" };
   const statuses = [];
   const context = (overrides = {}) => ({
     hasUI: true, model: claude, ui: { setStatus: (key, value) => statuses.push(value) },
@@ -227,7 +227,7 @@ test("claude-usage: gói có giới hạn theo model thì đọc endpoint đều
   const advance = async (ms) => { t.mock.timers.tick(ms); await settle(); };
   const statuses = [];
   const ctx = {
-    hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-5" }, ui: { setStatus: (key, value) => statuses.push(value) },
+    hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-6" }, ui: { setStatus: (key, value) => statuses.push(value) },
     modelRegistry: { getApiKeyForProvider: async () => "sk-ant-oat01-unit" },
   };
   handlers.session_start({}, ctx);
@@ -264,7 +264,7 @@ test("claude-usage: lần đọc endpoint đầu tiên lỗi thì header không 
   const advance = async (ms) => { t.mock.timers.tick(ms); await settle(); };
   const statuses = [];
   const ctx = {
-    hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-5" }, ui: { setStatus: (key, value) => statuses.push(value) },
+    hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-6" }, ui: { setStatus: (key, value) => statuses.push(value) },
     modelRegistry: { getApiKeyForProvider: async () => "sk-ant-oat01-unit" },
   };
   handlers.session_start({}, ctx);
@@ -285,7 +285,7 @@ test("claude-usage: response lỗi không mang header quota thì footer giữ ng
   const handlers = {};
   claudeUsage({ on: (name, handler) => { handlers[name] = handler; }, registerCommand: () => {} });
   const statuses = [];
-  const ctx = { hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-5" }, ui: { setStatus: (key, value) => statuses.push(value) } };
+  const ctx = { hasUI: true, model: { provider: "anthropic", id: "claude-opus-5-6" }, ui: { setStatus: (key, value) => statuses.push(value) } };
   handlers.after_provider_response({ status: 200, headers: unifiedHeaders(now) }, ctx);
   assert.equal(statuses.at(-1), "claude 77% ↻ 2h10m 59% ↻ 4d3h");
   const published = statuses.length;

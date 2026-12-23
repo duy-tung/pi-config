@@ -1004,9 +1004,9 @@ test("model phân loại: chỉ đổi autoMode.model/stage2Reasoning trong sett
     fs.mkdirSync(`${file}.lock`);
     const old = new Date(Date.now() - 60_000);
     fs.utimesSync(`${file}.lock`, old, old);
-    saveClassifier(file, "anthropic/claude-opus-5-5", "medium");
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), JSON.parse(withClassifier(original, "anthropic/claude-opus-5-5", "medium")));
-    assert.equal(loadConfig(path.dirname(file), {}).model, "anthropic/claude-opus-5-5");
+    saveClassifier(file, "anthropic/claude-opus-5-6", "medium");
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), JSON.parse(withClassifier(original, "anthropic/claude-opus-5-6", "medium")));
+    assert.equal(loadConfig(path.dirname(file), {}).model, "anthropic/claude-opus-5-6");
     assert.equal(loadConfig(path.dirname(file), {}).stage2Reasoning, "medium");
     if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o640);
     assert.deepEqual(fs.readdirSync(path.dirname(file)), ["settings.json"], "không còn khóa hay file tạm");

@@ -183,10 +183,10 @@ assert.deepEqual([merged.doubleEscapeAction,merged.compaction,merged.defaultProj
 assert.ok(merged.extensions.filter(entry=>!entry.startsWith('-')).at(-1).endsWith('pi-auto-mode'));
 for(const name of ['mcp','codemode','tool-search'])assert.ok(merged.extensions.includes(`-builtin:${name}`),`thiếu -builtin:${name}`);
 const settingsDefault=readJson(settingsBase);
-assert.deepEqual([settingsDefault.defaultModel,settingsDefault.compaction,settingsDefault.permissions.deny.includes(gnupg)],['claude-opus-5-5',undefined,true]);
+assert.deepEqual([settingsDefault.defaultModel,settingsDefault.compaction,settingsDefault.permissions.deny.includes(gnupg)],['claude-opus-5-6',undefined,true]);
 assert.ok(reinstall.includes(`Đã gộp mặc định mới vào ${settingsPath}, giữ phần bạn đã sửa:`),reinstall);
 assert.ok(reinstall.includes(`  - thêm vào permissions.deny: ${gnupg}`),reinstall);
-assert.ok(reinstall.includes('  - xung đột: giữ giá trị của bạn cho defaultModel; mặc định mới là "claude-opus-5-5"'),reinstall);
+assert.ok(reinstall.includes('  - xung đột: giữ giá trị của bạn cho defaultModel; mặc định mới là "claude-opus-5-6"'),reinstall);
 assert.ok(reinstall.includes('  - doubleEscapeAction: "tree" → "none"'),reinstall);
 assert.ok(reinstall.includes('  - bỏ compaction (mặc định mới không còn khóa này)'),reinstall);
 assert.ok(reinstall.includes('  - xung đột: giữ giá trị của bạn cho defaultProjectTrust; mặc định mới đã bỏ khóa này'),reinstall);
@@ -209,7 +209,7 @@ assert.deepEqual(fs.readFileSync(auth),authBefore);
 // tools của worker. Cài lại chuyển model-roles.json vào backups và giữ model đang chạy.
 const modelRoles=await import(pathToFileURL(path.join(repo,'runtime','model-roles.mjs')).href);
 const claude={...modelRoles.loadModelDefaults(repo),researcher:{model:'anthropic/claude-sonnet-5-5',thinking:'max'},
-  worker:{model:'anthropic/claude-opus-5-5',thinking:'high'},reviewer:{model:'anthropic/claude-fable-5-1',thinking:'high'}};
+  worker:{model:'anthropic/claude-opus-5-6',thinking:'high'},reviewer:{model:'anthropic/claude-fable-5-1',thinking:'high'}};
 const legacyState=readJson(statePath);
 for(const [kind,name] of modelRoles.SUBAGENT_ROLES.map(role=>[role,path.join('agents',`${role}.md`)])){
   const file=path.join(agentDir,name),baseFile=defaultsOf(file);
@@ -289,7 +289,7 @@ assert.match(migrated,/Đã chuyển .*model-roles\.json vào .*: model giữ ng
 const backedUp=fs.readdirSync(path.join(root,'backups'),{recursive:true}).filter(name=>path.basename(String(name))==='model-roles.json');
 assert.equal(backedUp.length,1,'model-roles.json nằm trong backups');
 const frontmatter=role=>fs.readFileSync(path.join(agentDir,'agents',`${role}.md`),'utf8').split('\n---\n')[0];
-for(const [role,model,thinking] of [['worker','claude-opus-5-5','high'],['researcher','claude-sonnet-5-5','max'],['reviewer','claude-fable-5-1','high']]){
+for(const [role,model,thinking] of [['worker','claude-opus-5-6','high'],['researcher','claude-sonnet-5-5','max'],['reviewer','claude-fable-5-1','high']]){
   assert.match(frontmatter(role),new RegExp(`^model: anthropic/${model}\\nthinking: ${thinking}$`,'mu'),role);
 }
 assert.match(frontmatter('worker'),/^tools: "read, grep, find, ls, bash"$/mu);

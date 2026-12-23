@@ -26,14 +26,14 @@ Chi tiết kiến trúc CPU, công cụ hệ thống và tùy chọn đường d
 
 ## Đăng nhập dịch vụ
 
-1. Chạy `pi`, dùng `/login` và chọn **Anthropic** (gói Pro/Max), hoặc đặt `ANTHROPIC_API_KEY`. Mọi vai mặc định là Claude: parent và worker Opus 5.5, researcher Sonnet 5.5, reviewer Fable 5.1, bộ phân loại của auto mode Sonnet 5.5. Xem [docs/claude-setup.md](docs/claude-setup.md).
+1. Chạy `pi`, dùng `/login` và chọn **Anthropic** (gói Pro/Max), hoặc đặt `ANTHROPIC_API_KEY`. Mọi vai mặc định là Claude: parent và worker Opus 5.6, researcher Sonnet 5.5, reviewer Fable 5.1, bộ phân loại của auto mode Sonnet 5.5. Xem [docs/claude-setup.md](docs/claude-setup.md).
 2. Tuỳ chọn: model của OpenCode Go (vd GLM) dùng được sau khi `/login` → **OpenCode Go** hoặc đặt `OPENCODE_API_KEY`.
 
 Một cấu hình Pi dùng auth của agent directory. Repo không chứa credential, token hay dữ liệu phiên của người dùng; không nhập key vào chat hoặc commit vào Git.
 
 ## Một phiên Pi, các slash command
 
-Chạy `pi` để mở Claude Opus 5.5/high với toàn bộ công cụ. Các workflow được điều khiển trong cùng phiên:
+Chạy `pi` để mở Claude Opus 5.6/high với toàn bộ công cụ. Các workflow được điều khiển trong cùng phiên:
 
 | Công việc | Lệnh |
 |---|---|
@@ -60,7 +60,7 @@ Trong terminal, mở `/permissions` → **Mode** để chọn **Bypass** ngay tr
 
 **Bypass** bỏ qua bộ phân loại nhưng vẫn áp dụng luật `deny` và `ask`. Khi `rm` nhắm vào `/`, `~` hoặc thư mục làm việc, Auto và Bypass đều hỏi bạn và chờ tối đa hai phút. Với lệnh Git có thể làm mất dữ liệu, Auto để bộ phân loại xét, Manual hỏi bạn và Bypass cho chạy nếu không vướng luật.
 
-Mọi model dùng context của catalog Pi (Opus 5.5 1M). Theme Rosé Pine Moon.
+Mọi model dùng context của catalog Pi (Opus 5.6 1M). Theme Rosé Pine Moon.
 
 ## Phiên dài và skill cài riêng
 
@@ -75,10 +75,10 @@ Pi dùng `Agent` của **@tintinweb/pi-subagents**:
 | Role | Model/effort | Phạm vi |
 |---|---|---|
 | `researcher` | Claude Sonnet 5.5/high | Đọc code trong workspace, tra docs/log/web và lịch sử git, thu thập bằng chứng; chỉ đọc (bash cho lệnh đọc) |
-| `worker` | Claude Opus 5.5/high | Triển khai và kiểm thử phần việc đã chốt; sửa lỗi: tái hiện, tìm nguyên nhân, sửa và kiểm hồi quy |
+| `worker` | Claude Opus 5.6/high | Triển khai và kiểm thử phần việc đã chốt; sửa lỗi: tái hiện, tìm nguyên nhân, sửa và kiểm hồi quy |
 | `reviewer` | Claude Fable 5.1/high | Review độc lập; chỉ đọc, bash để chạy diff, test và script thử |
 
-Parent Claude Opus 5.5/high giữ thiết kế, quyết định quan trọng và nghiệm thu cuối. Reviewer dùng Fable 5.1, khác model với worker.
+Parent Claude Opus 5.6/high giữ thiết kế, quyết định quan trọng và nghiệm thu cuối. Reviewer dùng Fable 5.1, khác model với worker.
 
 Bảng trên là cấu hình mặc định. Đổi model và thinking bằng giao diện có sẵn: phiên chính bằng `/model`, researcher/worker/reviewer trong `/agents` → Agent types → chọn vai → Model/Thinking. Muốn một vai dùng GLM thì đăng nhập OpenCode Go rồi đổi tại đây. Cài lại giữ giá trị bạn đã đổi. Xem [docs/models.md](docs/models.md). Model phân loại của auto mode (mặc định Claude Sonnet 5.5/low) không phải một vai: đổi trong `/permissions` → Classifier.
 

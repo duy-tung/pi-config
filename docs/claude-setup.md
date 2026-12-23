@@ -2,7 +2,7 @@
 
 ## Đăng nhập và model
 
-Parent mặc định là **Claude Opus 5.5/high** (`anthropic/claude-opus-5-5`, context 1M của catalog). Chạy `pi`, dùng `/login` và chọn **Anthropic** để đăng nhập gói Claude Pro/Max (OAuth), hoặc cung cấp `ANTHROPIC_API_KEY`. Vòng `Ctrl+P` gồm model của các vai (Opus 5.5, Fable 5.1, Sonnet 5.5).
+Parent mặc định là **Claude Opus 5.6/high** (`anthropic/claude-opus-5-6`, context 1M của catalog). Chạy `pi`, dùng `/login` và chọn **Anthropic** để đăng nhập gói Claude Pro/Max (OAuth), hoặc cung cấp `ANTHROPIC_API_KEY`. Vòng `Ctrl+P` gồm model của các vai (Opus 5.6, Fable 5.1, Sonnet 5.5).
 
 Tài liệu Claude Code ghi OAuth của gói Pro/Max dành cho Claude Code và ứng dụng native của Anthropic, và Anthropic có thể thực thi giới hạn này không báo trước. Nếu Claude không dùng được, chọn model khác bằng `/model`; role của Agent mặc định cũng là Claude, đổi trong `/agents`. Bộ phân loại của auto mode chạy Claude Sonnet 5.5 qua cùng đăng nhập; khi Sonnet 5.5 lỗi, nó dùng model của phiên, nên sau khi đổi `/model` sang model của provider khác (vd GLM của OpenCode Go) thì auto mode duyệt được tiếp.
 
@@ -35,7 +35,7 @@ Nghỉ quá 30 phút thì cache vẫn mất. Đặt `PI_CACHE_RETENTION=long` (c
 
 ## Mức thinking (effort)
 
-Opus 5.5 không tắt được thinking; `/thinking` (Shift+Tab hoặc Alt+T) đổi effort `low`…`max`. Pi ghim `output_config.effort` của request ở `low` (từ Pi 1.5.0; theo chú thích trong pi-ai, mức này thuộc prompt được cache nên cố định, và để thấp vì tổ chức có thể đặt trần effort) và gửi effort theo lượt bằng một system message rỗng chỉ có `output_config`; từ 3.3.2, pi-anthropic-auth giữ message đó khi shape request OAuth, nên mức `/thinking` của phiên có hiệu lực mà không cần bản vá (`tests/claude-effort-wire.test.mjs` kiểm điều này). Đổi mức thinking giữa phiên làm mất prompt cache một lần. Với API key, request không qua shaping và giữ cơ chế gốc của Pi.
+Opus 5.6 không tắt được thinking; `/thinking` (Shift+Tab hoặc Alt+T) đổi effort `low`…`max`. Pi ghim `output_config.effort` của request ở `low` (từ Pi 1.5.0; theo chú thích trong pi-ai, mức này thuộc prompt được cache nên cố định, và để thấp vì tổ chức có thể đặt trần effort) và gửi effort theo lượt bằng một system message rỗng chỉ có `output_config`; từ 3.3.2, pi-anthropic-auth giữ message đó khi shape request OAuth, nên mức `/thinking` của phiên có hiệu lực mà không cần bản vá (`tests/claude-effort-wire.test.mjs` kiểm điều này). Đổi mức thinking giữa phiên làm mất prompt cache một lần. Với API key, request không qua shaping và giữ cơ chế gốc của Pi.
 
 ## Quota trong footer và `/claude-usage`
 

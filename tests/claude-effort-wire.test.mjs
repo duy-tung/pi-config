@@ -6,14 +6,14 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { anthropicSearchEvents, sse } from "./search-fixtures.mjs";
 
-// Opus 5.5 qua gói Pro/Max: Pi ghim output_config.effort ở "low" (Pi 1.5.0; trước đó "high") và gửi effort theo lượt bằng system message
+// Opus 5.6 qua gói Pro/Max: Pi ghim output_config.effort ở "low" (Pi 1.5.0; trước đó "high") và gửi effort theo lượt bằng system message
 // rỗng mang output_config; pi-anthropic-auth >= 3.3.2 giữ message đó khi shape OAuth (upstream PR #79), nên
 // message cuối cùng phải mang đúng mức /thinking của phiên. fetch giả, không gọi mạng.
 // Pi 1.5.1 bật message threads cho api.anthropic.com: lượt đầu là request đầy đủ đã qua shaping OAuth kèm
 // `thread: create`; các lượt sau chỉ gửi tin nhắn mới với `thread: continue`, bỏ `system` và `tools` (server giữ bản
 // của lượt đầu) nhưng vẫn mang effort theo lượt. Phiên thật 10/11/2026: lượt continue trả 200 và tính vào gói.
 const root = process.env.PI_CONFIG_TEST_ROOT;
-test("Opus 5.5 qua OAuth gửi đúng mức thinking của phiên", { skip: !root, timeout: 120000 }, async () => {
+test("Opus 5.6 qua OAuth gửi đúng mức thinking của phiên", { skip: !root, timeout: 120000 }, async () => {
   const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pi-claude-effort-")));
   const agentDir = path.join(temp, "agent");
   fs.mkdirSync(agentDir);
@@ -33,7 +33,7 @@ test("Opus 5.5 qua OAuth gửi đúng mức thinking của phiên", { skip: !roo
     if (url.hostname !== "api.anthropic.com" || url.pathname !== "/v1/messages") return new Response("unexpected fixture request", { status: 599 });
     betas.push(new Headers(input instanceof Request ? input.headers : init.headers).get("anthropic-beta") ?? "");
     bodies.push(JSON.parse(typeof init.body === "string" ? init.body : await input.text()));
-    return new Response(sse(anthropicSearchEvents({ model: "claude-opus-5-5" })), { headers: { "content-type": "text/event-stream" } });
+    return new Response(sse(anthropicSearchEvents({ model: "claude-opus-5-6" })), { headers: { "content-type": "text/event-stream" } });
   };
   process.env.PI_CODING_AGENT_DIR = agentDir;
   try {
@@ -45,7 +45,7 @@ test("Opus 5.5 qua OAuth gửi đúng mức thinking của phiên", { skip: !roo
     const { session } = await sdk.createAgentSession({ cwd: temp, agentDir, resourceLoader: loader, modelRuntime: runtime, sessionManager: sdk.SessionManager.inMemory(temp) });
     const errors = [];
     await session.bindExtensions({ mode: "rpc", onError: (error) => errors.push(error) });
-    await session.setModel(runtime.getModel("anthropic", "claude-opus-5-5"));
+    await session.setModel(runtime.getModel("anthropic", "claude-opus-5-6"));
     for (const [turn, level] of ["medium", "max", "high"].entries()) {
       session.setThinkingLevel(level);
       bodies.length = 0;

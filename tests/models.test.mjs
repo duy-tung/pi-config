@@ -8,7 +8,7 @@ import {buildConfiguration} from '../lib/config.mjs';
 import {modelDefaults} from './install-fixture.mjs';
 
 const root = process.env.PI_CONFIG_TEST_ROOT;
-test('Pi: Opus 5.5/high 1M mặc định, model và thinking của các vai có trong catalog', {skip: !root}, async () => {
+test('Pi: Opus 5.6/high 1M mặc định, model và thinking của các vai có trong catalog', {skip: !root}, async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-models-'));
   const savedOffline = process.env.PI_OFFLINE;
   const savedFetch = globalThis.fetch;
@@ -37,7 +37,7 @@ test('Pi: Opus 5.5/high 1M mặc định, model và thinking của các vai có 
       const runtime = await ModelRuntime.create({authPath, modelsPath, refreshOnCreate: false, allowModelNetwork: false});
       assert.equal(runtime.getError(), undefined);
       const model = runtime.getModel(settings.defaultProvider, settings.defaultModel);
-      assert.equal(model.id, 'claude-opus-5-5');
+      assert.equal(model.id, 'claude-opus-5-6');
       assert.equal(model.provider, 'anthropic');
       assert.equal(model.contextWindow, 1000000);
       assert.equal(model.maxTokens, 128000);
@@ -53,7 +53,7 @@ test('Pi: Opus 5.5/high 1M mặc định, model và thinking của các vai có 
       // Refresh availability from synthetic auth only; never read real auth.
       await runtime.refresh({allowNetwork: false});
       const {session} = await createAgentSession({cwd: temp, agentDir, modelRuntime: runtime, settingsManager, resourceLoader, sessionManager: SessionManager.inMemory(temp)});
-      assert.equal(session.model.id, 'claude-opus-5-5');
+      assert.equal(session.model.id, 'claude-opus-5-6');
       assert.equal(session.thinkingLevel, 'high');
       session.dispose();
     }

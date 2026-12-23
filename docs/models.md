@@ -22,9 +22,9 @@ Installer ghi mặc định trong `assets/configs/model-defaults.json` vào các
 
 | Vai | Mặc định |
 |---|---|
-| `main` | Claude Opus 5.5 / high |
+| `main` | Claude Opus 5.6 / high |
 | `researcher` | Claude Sonnet 5.5 / high |
-| `worker` | Claude Opus 5.5 / high |
+| `worker` | Claude Opus 5.6 / high |
 | `reviewer` | Claude Fable 5.1 / high |
 
 `enabledModels` (danh sách của Ctrl+P) và `modelThinkingLevels` (mức thinking khi đổi sang một model) được suy ra từ các mặc định này, model của `main` đứng đầu. Đổi bằng `/scoped-models` của Pi.

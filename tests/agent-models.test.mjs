@@ -103,7 +103,7 @@ test('/agents và /permissions trong phiên Pi thật: Model/Thinking của agen
     keystrokes.push(row('worker'), [...'anthropic/claude-sonnet-5-5', '\r'], ['\x1b']);
     await agents(/^Agent types \(3\)$/u, /^Model: /u, /^medium$/u, /^Thinking: medium$/u, /^high$/u);
     const detail = titles.indexOf('worker');
-    assert.deepEqual(menus[detail], ['Model: anthropic/claude-opus-5-5', 'Thinking: high', 'Edit', 'Disable', 'Delete', 'Back']);
+    assert.deepEqual(menus[detail], ['Model: anthropic/claude-opus-5-6', 'Thinking: high', 'Edit', 'Disable', 'Delete', 'Back']);
     assert.equal(titles[detail + 1], 'Thinking for worker (anthropic/claude-sonnet-5-5)');
     // Mức đang dùng được đánh dấu "(current)".
     assert.ok(['medium', 'high'].every(level => menus[detail + 1].some(option => option.split(' ')[0] === level)), menus[detail + 1].join(' | '));
@@ -117,7 +117,7 @@ test('/agents và /permissions trong phiên Pi thật: Model/Thinking của agen
       workerBefore.replace(/^model: .*\nthinking: .*$/mu, 'model: anthropic/claude-sonnet-5-5\nthinking: high'));
 
     // Huỷ ở bước chọn thinking: không ghi gì.
-    keystrokes.push(row('reviewer'), [...'anthropic/claude-opus-5-5', '\r'], ['\x1b']);
+    keystrokes.push(row('reviewer'), [...'anthropic/claude-opus-5-6', '\r'], ['\x1b']);
     const reviewerBefore = fs.readFileSync(f.file('agents/reviewer.md'), 'utf8');
     await agents(/^Agent types/u, /^Model: /u);
     assert.equal(fs.readFileSync(f.file('agents/reviewer.md'), 'utf8'), reviewerBefore);
@@ -132,18 +132,18 @@ test('/agents và /permissions trong phiên Pi thật: Model/Thinking của agen
     const settingsMode = fs.statSync(settingsPath).mode & 0o777;
     const stateDir = readJson(settingsPath).autoMode.stateDir;
     assert.ok(stateDir);
-    await permissions(/^Classifier: anthropic\/claude-sonnet-5-5 · low…$/u, /^Change classifier model…$/u, /^anthropic\/claude-opus-5-5$/u, /^high$/u);
+    await permissions(/^Classifier: anthropic\/claude-sonnet-5-5 · low…$/u, /^Change classifier model…$/u, /^anthropic\/claude-opus-5-6$/u, /^high$/u);
     assert.match(titles.at(-3), /^Mode: auto\nClassifier \(auto mode\): anthropic\/claude-sonnet-5-5 · low · timeout 60s\n/u);
     assert.ok(menus.at(-2).includes('anthropic/claude-sonnet-5-5 (current)') && menus.at(-2).every(option => option.startsWith('anthropic/')), menus.at(-2).join(' | '));
     assert.ok(menus.at(-1).includes('low (current)'));
-    assert.match(last().message, /^Classifier: anthropic\/claude-opus-5-5 · high \(saved to .*settings\.json\)$/u);
-    assert.deepEqual([readJson(settingsPath).autoMode.model, readJson(settingsPath).autoMode.stage2Reasoning], ['anthropic/claude-opus-5-5', 'high']);
+    assert.match(last().message, /^Classifier: anthropic\/claude-opus-5-6 · high \(saved to .*settings\.json\)$/u);
+    assert.deepEqual([readJson(settingsPath).autoMode.model, readJson(settingsPath).autoMode.stage2Reasoning], ['anthropic/claude-opus-5-6', 'high']);
     assert.equal(readJson(settingsPath).autoMode.stateDir, stateDir, 'phần còn lại của autoMode giữ nguyên');
     if (process.platform !== 'win32') assert.equal(fs.statSync(settingsPath).mode & 0o777, settingsMode);
     await permissions();
     assert.equal(titles.at(-1), 'Permissions · ⏵⏵ auto mode on');
     assert.deepEqual(menus.at(-1), [
-      'Mode: auto — change…', 'Classifier: anthropic/claude-opus-5-5 · high…', 'Recently denied (0)', 'Rules…', 'Test a command…',
+      'Mode: auto — change…', 'Classifier: anthropic/claude-opus-5-6 · high…', 'Recently denied (0)', 'Rules…', 'Test a command…',
     ]);
     // Mode: chọn manual rồi chạy thử; manual không gọi bộ phân loại. /permissions test <lệnh> chạy thử trực tiếp.
     await permissions(/^Mode: auto/u, /^⏸ manual mode on$/u);

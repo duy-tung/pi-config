@@ -219,9 +219,9 @@ test('role files keep their own default copy; a model edit no longer freezes the
   assert.equal(path.extname(defaultsFile(f.root,file)),'.md');
   assert.equal(fs.readFileSync(defaultsFile(f.root,file),'utf8'),role('opencode-go/glm-5.3','Prompt v1.'));
   // Người dùng đổi model trong file role; bản mới đổi prompt: prompt mới vào, model của người dùng được giữ.
-  fs.writeFileSync(file,role('anthropic/claude-opus-5-5','Prompt v1.'));
+  fs.writeFileSync(file,role('anthropic/claude-opus-5-6','Prompt v1.'));
   const merged=reconcileConfigFile({root:f.root,file,content:role('opencode-go/glm-5.3','Prompt v2.'),recorded:first.recorded});
-  assert.equal(fs.readFileSync(file,'utf8'),role('anthropic/claude-opus-5-5','Prompt v2.'));
+  assert.equal(fs.readFileSync(file,'utf8'),role('anthropic/claude-opus-5-6','Prompt v2.'));
   assert.deepEqual([merged.written,merged.conflicts],[true,[]]);
   // Frontmatter không đọc được: giữ nguyên file như trước.
   fs.writeFileSync(file,'Không còn frontmatter\n');
@@ -246,7 +246,7 @@ test('gỡ đường dẫn runtime đã nghỉ kể cả khi thiếu base, giữ
 test('chỉ chuyển executor đang ghim nếu phiên chính chưa được tuỳ chỉnh và không dùng tư vấn ngoài', t=>{
   const f=fixture(t);
   const source=path.join(f.root,'runtimes/current/node_modules/pi-advisor-flow');
-  const prior={packages:[{source,skills:[]}],defaultProvider:'anthropic',defaultModel:'claude-opus-5-5',defaultThinkingLevel:'high'};
+  const prior={packages:[{source,skills:[]}],defaultProvider:'anthropic',defaultModel:'claude-opus-5-6',defaultThinkingLevel:'high'};
   const file=owned(f,'agent/settings.json',prior),baseFile=defaultsFile(f.root,file);
   writeJson(baseFile,prior);
   const advisor=owned(f,'agent/advisor.json',{alwaysOn:true});
@@ -263,7 +263,7 @@ test('chỉ chuyển executor đang ghim nếu phiên chính chưa được tu�
   const edited={...prior,defaultModel:'claude-sonnet-5-5'};
   assert.deepEqual(migrate(edited),{...edited,packages:[]});
   const other='opencode-go/glm-5.3';
-  const stock={...prior,enabledModels:['anthropic/claude-opus-5-5'],modelThinkingLevels:{[other]:'high'}};
+  const stock={...prior,enabledModels:['anthropic/claude-opus-5-6'],modelThinkingLevels:{[other]:'high'}};
   writeJson(baseFile,stock);
   const pinned=migrate(stock);
   assert.deepEqual(pinned.enabledModels,[...stock.enabledModels,other]);
